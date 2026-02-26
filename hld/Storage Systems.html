@@ -1,0 +1,1237 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Storage Systems</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="block-vs-file-vs-object-storage">Block vs File vs Object Storage</h1>
+<h2 id="definition">Definition</h2>
+<ul>
+<li>There are three major storage paradigms, each optimized for different needs:
+<ul>
+<li><strong>Block storage</strong>: raw disk-like storage (fixed-size blocks) for <strong>maximum performance</strong></li>
+<li><strong>File storage</strong>: shared <strong>hierarchical filesystem</strong> (folders/files) for <strong>POSIX semantics + multi-server access</strong></li>
+<li><strong>Object storage</strong>: flat namespace of <strong>objects (data + metadata)</strong> accessed via <strong>HTTP</strong> for <strong>massive scale + low cost</strong></li>
+</ul>
+</li>
+<li>The best choice depends on:
+<ul>
+<li>latency requirements</li>
+<li>access pattern (random I/O vs sequential vs write-once-read-many)</li>
+<li>shared access needs</li>
+<li>scale (millions vs billions vs trillions of items)</li>
+<li>metadata requirements</li>
+<li>cost per GB</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="at-a-glance-core-differences">At a Glance (core differences)</h2>
+
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Block Storage</th>
+<th>File Storage</th>
+<th>Object Storage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data unit</td>
+<td>Fixed-size blocks</td>
+<td>Files in folders</td>
+<td>Objects with metadata</td>
+</tr>
+<tr>
+<td>Access method</td>
+<td>Block address</td>
+<td>File path hierarchy</td>
+<td>Object key/ID</td>
+</tr>
+<tr>
+<td>Protocol</td>
+<td>iSCSI, Fibre Channel, NVMe</td>
+<td>NFS, SMB/CIFS</td>
+<td>HTTP/REST</td>
+</tr>
+<tr>
+<td>Metadata</td>
+<td>None (raw bytes)</td>
+<td>Limited (name/size/time/perms)</td>
+<td>Rich custom metadata</td>
+</tr>
+<tr>
+<td>Modification</td>
+<td>Modify individual blocks</td>
+<td>In-place edits</td>
+<td>Replace entire object</td>
+</tr>
+<tr>
+<td>Latency</td>
+<td>Lowest (&lt;1ms)</td>
+<td>Medium (1–10ms)</td>
+<td>Higher (10–100ms)</td>
+</tr>
+<tr>
+<td>Scalability</td>
+<td>Limited per volume</td>
+<td>Limited by metadata</td>
+<td>Virtually unlimited</td>
+</tr>
+<tr>
+<td>Best for</td>
+<td>DBs, VMs, boot volumes</td>
+<td>Shared docs, shared volumes</td>
+<td>Media, backups, data lakes</td>
+</tr>
+<tr>
+<td>Examples</td>
+<td>EBS, SAN, local disk</td>
+<td>NFS, EFS, Azure Files</td>
+<td>S3, GCS, Azure Blob</td>
+</tr>
+</tbody>
+</table><hr>
+<h2 id="block-storage">1) Block Storage</h2>
+<h2 id="how-block-storage-works">1.1 How block storage works</h2>
+<ul>
+<li>Block storage divides data into fixed-size chunks called <strong>blocks</strong> (commonly 512B–4KB).</li>
+<li>Each block has a unique <strong>address</strong> (block number).</li>
+<li>The storage device understands only primitive operations:
+<ul>
+<li><strong>read block N</strong></li>
+<li><strong>write block N</strong></li>
+</ul>
+</li>
+<li>It has <strong>no concept of files/directories</strong> and doesn’t know what the bytes represent.</li>
+</ul>
+<p>Key insight:</p>
+<ul>
+<li>block storage is “intentionally ignorant” → minimal overhead → <strong>highest performance</strong>.</li>
+</ul>
+<hr>
+<h2 id="the-block-to-file-translation-why-file-systems-exist">1.2 The block-to-file translation (why file systems exist)</h2>
+<p>Applications use file paths like:</p>
+<ul>
+<li><code>/data/report.pdf</code></li>
+</ul>
+<p>But block devices only understand block addresses.<br>
+The translation is done by a <strong>file system</strong> (ext4, XFS, NTFS), which:</p>
+<ul>
+<li>allocates blocks for file content</li>
+<li>records file → block mapping (e.g., inodes/extents)</li>
+<li>stores file metadata (name, permissions, timestamps, size)</li>
+</ul>
+<p>Example translation:</p>
+<ul>
+<li><code>/data/report.pdf</code> → blocks <code>1042, 1043, 1044</code></li>
+</ul>
+<p>This translation adds overhead, but:</p>
+<ul>
+<li>file system metadata is optimized for fast lookup</li>
+<li>OS caches metadata in RAM for speed</li>
+</ul>
+<hr>
+<h2 id="key-characteristics-of-block-storage">1.3 Key characteristics of block storage</h2>
+<h3 id="raw-performance">Raw performance</h3>
+<ul>
+<li><strong>Sub-millisecond latency</strong>
+<ul>
+<li>NVMe SSDs: microseconds range</li>
+<li>network block (e.g., EBS): often single-digit ms</li>
+</ul>
+</li>
+<li><strong>High IOPS</strong>
+<ul>
+<li>important for random reads/writes (databases)</li>
+</ul>
+</li>
+<li><strong>Direct memory mapping</strong>
+<ul>
+<li>possible in some systems → less copying → higher throughput</li>
+</ul>
+</li>
+</ul>
+<h3 id="single-attachment-constraint-typical">Single attachment constraint (typical)</h3>
+<ul>
+<li>A block volume is usually attached to <strong>one server at a time</strong>.</li>
+<li>Sharing the same block device between two servers (without a cluster file system) risks <strong>corruption</strong> because:
+<ul>
+<li>file systems assume exclusive control</li>
+<li>each server caches metadata independently</li>
+</ul>
+</li>
+</ul>
+<p>Specialized cluster file systems (GFS2/OCFS2/GPFS) can allow shared block access but add complexity.</p>
+<h3 id="file-system-required-for-normal-apps">File system required (for normal apps)</h3>
+<ul>
+<li>Raw blocks are not practical to manage directly for typical applications.</li>
+<li>Most workloads need a file system to provide file semantics.</li>
+</ul>
+<hr>
+<h2 id="cloud-block-storage">1.4 Cloud block storage</h2>
+<ul>
+<li>Cloud block storage looks like a disk but is network-attached and managed.</li>
+<li>Providers:
+<ul>
+<li>AWS: <strong>EBS</strong></li>
+<li>GCP: <strong>Persistent Disk</strong></li>
+<li>Azure: <strong>Managed Disks</strong></li>
+</ul>
+</li>
+<li>Typical durability model:
+<ul>
+<li>replicated within an <strong>availability zone</strong></li>
+<li>cross-zone/region DR often requires snapshots/replication features</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="when-to-use-block-storage">1.5 When to use block storage</h2>
+<ul>
+<li><strong>Databases</strong>
+<ul>
+<li>random I/O + low latency requirements</li>
+</ul>
+</li>
+<li><strong>VM boot volumes</strong>
+<ul>
+<li>OS expects disk-like device</li>
+</ul>
+</li>
+<li><strong>Applications expecting POSIX semantics</strong>
+<ul>
+<li>works with file systems mounted on block volumes</li>
+</ul>
+</li>
+<li><strong>Transactional consistency</strong>
+<ul>
+<li>journaling file systems + <code>fsync()</code> durability guarantees (ACID foundations)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="file-storage">2) File Storage</h2>
+<h2 id="how-file-storage-works">2.1 How file storage works</h2>
+<ul>
+<li>File storage exposes a <strong>hierarchical filesystem</strong>:
+<ul>
+<li>directories → files → subdirectories</li>
+</ul>
+</li>
+<li>Data is accessed by <strong>path</strong>:
+<ul>
+<li><code>/home/user/documents/report.pdf</code></li>
+</ul>
+</li>
+<li>The storage system handles mapping files to underlying storage.</li>
+</ul>
+<hr>
+<h2 id="shared-access-the-core-value">2.2 Shared access (the core value)</h2>
+<ul>
+<li>Multiple servers can mount and access the same file system concurrently.</li>
+<li>File server coordinates:
+<ul>
+<li>permissions</li>
+<li>caching behavior</li>
+<li>concurrent reads/writes</li>
+</ul>
+</li>
+</ul>
+<p>Protocols:</p>
+<ul>
+<li><strong>NFS</strong> (Unix/Linux)</li>
+<li><strong>SMB/CIFS</strong> (Windows, also supported on Linux/macOS)</li>
+<li>AFP (legacy on macOS; mostly replaced by SMB)</li>
+</ul>
+<p>Why shared access matters:</p>
+<ul>
+<li>web server farms sharing static configs/assets</li>
+<li>Kubernetes pods needing <strong>ReadWriteMany</strong> volumes</li>
+<li>shared home directories/workspaces</li>
+</ul>
+<hr>
+<h2 id="key-characteristics-of-file-storage">2.3 Key characteristics of file storage</h2>
+<h3 id="posix-semantics-preserved">POSIX semantics preserved</h3>
+<p>Supports standard operations:</p>
+<ul>
+<li>create/open/read/write/seek/close</li>
+<li>rename/delete<br>
+This is critical for compatibility: many apps work unchanged once you mount the share.</li>
+</ul>
+<h3 id="file-locking-for-coordination">File locking for coordination</h3>
+<ul>
+<li>server mediates locks to prevent corruption</li>
+<li>caveat:
+<ul>
+<li>advisory locks require all clients to respect them</li>
+<li>distributed workloads may still need extra coordination</li>
+</ul>
+</li>
+</ul>
+<h3 id="limited-metadata-capabilities">Limited metadata capabilities</h3>
+<ul>
+<li>typical file metadata: name, size, timestamps, permissions</li>
+<li>cannot attach rich custom metadata easily (often needs external DB/index)</li>
+</ul>
+<h3 id="hierarchical-organization">Hierarchical organization</h3>
+<ul>
+<li>human-friendly browsing and permissions via directory trees</li>
+<li>but deeper paths mean more metadata lookups</li>
+</ul>
+<hr>
+<h2 id="cloud-file-storage">2.4 Cloud file storage</h2>
+<p>Managed offerings:</p>
+<ul>
+<li>AWS: <strong>EFS</strong> (NFS), <strong>FSx</strong> (Windows SMB / Lustre)</li>
+<li>GCP: <strong>Filestore</strong> (NFS)</li>
+<li>Azure: <strong>Azure Files</strong> (SMB/NFS)</li>
+</ul>
+<p>Notable EFS traits:</p>
+<ul>
+<li>elastic capacity (grows/shrinks automatically)</li>
+<li>multi-AZ replication within a region</li>
+<li>supports thousands of clients</li>
+<li>latency: typically single-digit ms (slower than block, faster than object)</li>
+</ul>
+<hr>
+<h2 id="when-to-use-file-storage">2.5 When to use file storage</h2>
+<ul>
+<li><strong>Multiple servers accessing the same files</strong></li>
+<li><strong>Applications expecting POSIX file semantics</strong></li>
+<li><strong>In-place file modifications</strong>
+<ul>
+<li>append logs, update configs without rewriting entire file</li>
+</ul>
+</li>
+<li><strong>Shared home directories / workspaces</strong></li>
+</ul>
+<hr>
+<h2 id="limitations-of-file-storage">2.6 Limitations of file storage</h2>
+<ul>
+<li><strong>Scalability ceiling</strong>
+<ul>
+<li>hierarchical metadata can become a bottleneck at extremely large file counts</li>
+<li>deep directory traversal increases metadata operations</li>
+</ul>
+</li>
+<li><strong>Centralized metadata bottleneck</strong>
+<ul>
+<li>many operations depend on metadata service/server</li>
+</ul>
+</li>
+<li><strong>Cost at scale</strong>
+<ul>
+<li>file storage typically costs significantly more per GB than object storage</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="object-storage">3) Object Storage</h2>
+<h2 id="how-object-storage-works-object--key--data--metadata">3.1 How object storage works (object = key + data + metadata)</h2>
+<ul>
+<li>Object storage is a flat collection of objects, conceptually like:
+<ul>
+<li>a giant distributed key-value store for bytes</li>
+</ul>
+</li>
+<li>Each object contains:
+<ul>
+<li><strong>Key</strong>: unique identifier (string)</li>
+<li><strong>Data</strong>: bytes (can be very large, e.g., up to TBs depending on provider)</li>
+<li><strong>Metadata</strong>: system + custom key-value attributes</li>
+</ul>
+</li>
+</ul>
+<p>Important:</p>
+<ul>
+<li>there are <strong>no real folders</strong></li>
+<li>keys may contain <code>/</code> (e.g., <code>users/123/profile.jpg</code>), but that’s just part of the key string</li>
+</ul>
+<hr>
+<h2 id="httprest-access">3.2 HTTP/REST access</h2>
+<p>Object storage uses HTTP operations:</p>
+<ul>
+<li><code>PUT</code> to upload</li>
+<li><code>GET</code> to download</li>
+<li><code>DELETE</code> to remove</li>
+</ul>
+<p>Why HTTP matters:</p>
+<ul>
+<li>universal access (any language with HTTP client)</li>
+<li>browser-native access (direct downloads/uploads with presigned URLs)</li>
+<li>easy CDN integration (CDNs speak HTTP)</li>
+<li>easy global routing/load balancing</li>
+</ul>
+<p>Tradeoff:</p>
+<ul>
+<li>protocol + network overhead → <strong>higher latency</strong> (10–100ms typical)</li>
+</ul>
+<hr>
+<h2 id="flat-namespace-vs-hierarchy-why-object-storage-scales">3.3 Flat namespace vs hierarchy (why object storage scales)</h2>
+<h3 id="hierarchical-file-access-requires-multiple-metadata-lookups">Hierarchical file access requires multiple metadata lookups</h3>
+<p>For <code>/images/photo1.jpg</code>:</p>
+<ul>
+<li>resolve <code>/</code></li>
+<li>resolve <code>images/</code></li>
+<li>resolve <code>photo1.jpg</code></li>
+<li>load inode/metadata</li>
+<li>then access data blocks</li>
+</ul>
+<h3 id="flat-object-access-is-constant-structure">Flat object access is constant-structure</h3>
+<p>For key <code>images/photo1.jpg</code>:</p>
+<ul>
+<li>hash key → find partition/owner</li>
+<li>lookup key in index</li>
+<li>return object</li>
+</ul>
+<p>Flat namespace enables:</p>
+<ul>
+<li>distributed metadata</li>
+<li>horizontal scaling across many servers</li>
+<li>trillions of objects without directory bottlenecks</li>
+</ul>
+<hr>
+<h2 id="key-characteristics-of-object-storage">3.4 Key characteristics of object storage</h2>
+<h3 id="immutable-objects">Immutable objects</h3>
+<ul>
+<li>no in-place edits</li>
+<li>update means: upload a new full object (replace version)</li>
+<li>immutability helps:
+<ul>
+<li>caching (content doesn’t change)</li>
+<li>replication (simpler coordination)</li>
+<li>versioning (each version is a full snapshot)</li>
+</ul>
+</li>
+</ul>
+<h3 id="rich-extensible-metadata">Rich, extensible metadata</h3>
+<ul>
+<li>attach application-specific metadata (uploader, processing state, etc.)</li>
+<li>supports lifecycle automation (tiering/expiry policies)</li>
+</ul>
+<h3 id="massive-scalability">Massive scalability</h3>
+<ul>
+<li>scale without capacity planning (store more objects; system distributes automatically)</li>
+</ul>
+<h3 id="extreme-durability">Extreme durability</h3>
+<ul>
+<li>typical cloud object storage provides <strong>11 nines durability</strong></li>
+<li>achieved via multi-AZ replication/erasure strategies (provider-managed)</li>
+</ul>
+<p>Durability vs availability:</p>
+<ul>
+<li><strong>durability</strong> = probability of data loss</li>
+<li><strong>availability</strong> = percent of time service accepts requests</li>
+</ul>
+<hr>
+<h2 id="cloud-object-storage">3.5 Cloud object storage</h2>
+<ul>
+<li>AWS: <strong>S3</strong></li>
+<li>GCP: <strong>Cloud Storage</strong></li>
+<li>Azure: <strong>Blob Storage</strong><br>
+Common pattern:</li>
+<li>11 nines durability</li>
+<li>availability typically lower than durability but still high</li>
+</ul>
+<hr>
+<h2 id="when-to-use-object-storage">3.6 When to use object storage</h2>
+<ul>
+<li><strong>Unstructured data at scale</strong>
+<ul>
+<li>images, videos, documents, backups, logs, ML datasets, data lakes</li>
+</ul>
+</li>
+<li><strong>Write-once, read-many</strong>
+<ul>
+<li>uploads, media assets, static site content</li>
+</ul>
+</li>
+<li><strong>Extreme durability requirements</strong>
+<ul>
+<li>compliance archives, master copies of assets</li>
+</ul>
+</li>
+<li><strong>Cost optimization</strong>
+<ul>
+<li>cheapest per GB; supports storage tiers (hot → cold → archival)</li>
+</ul>
+</li>
+<li><strong>Web-native delivery</strong>
+<ul>
+<li>direct browser access, CDNs, presigned URLs</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="limitations-of-object-storage">3.7 Limitations of object storage</h2>
+<ul>
+<li><strong>No in-place modification</strong>
+<ul>
+<li>can’t append/update small parts of large files efficiently</li>
+</ul>
+</li>
+<li><strong>Higher latency</strong>
+<ul>
+<li>unsuitable for low-latency transactional workloads (databases)</li>
+</ul>
+</li>
+<li><strong>No POSIX semantics</strong>
+<ul>
+<li>no open/seek/write like a file system</li>
+</ul>
+</li>
+<li><strong>Request rate limits per prefix (practical scaling detail)</strong>
+<ul>
+<li>heavy traffic on the same key prefix can be limited</li>
+<li>common fix: distribute keys across prefixes (hash-prefixing)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="choosing-the-right-storage">4) Choosing the right storage</h2>
+<h2 id="decision-framework-rules-of-thumb">4.1 Decision framework (rules of thumb)</h2>
+<ul>
+<li>Need <strong>maximum I/O performance</strong> and disk-like semantics → <strong>Block</strong></li>
+<li>Need <strong>shared access</strong> with POSIX file operations → <strong>File</strong></li>
+<li>Need <strong>massive scale + low cost</strong> for unstructured data → <strong>Object</strong></li>
+</ul>
+<hr>
+<h2 id="use-case-matrix-common-mappings">4.2 Use case matrix (common mappings)</h2>
+
+<table>
+<thead>
+<tr>
+<th>Use case</th>
+<th>Recommended</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Database (PostgreSQL/MySQL)</td>
+<td>Block</td>
+<td>sub-ms latency, random I/O, durability guarantees</td>
+</tr>
+<tr>
+<td>VM boot volumes</td>
+<td>Block</td>
+<td>OS expects disk interface</td>
+</tr>
+<tr>
+<td>Docker volumes (single host)</td>
+<td>Block</td>
+<td>performance + POSIX via file system</td>
+</tr>
+<tr>
+<td>Kubernetes shared volumes</td>
+<td>File</td>
+<td>multi-pod access + locking/POSIX</td>
+</tr>
+<tr>
+<td>Web static files</td>
+<td>Object</td>
+<td>scale, CDN integration, cost</td>
+</tr>
+<tr>
+<td>User uploads</td>
+<td>Object</td>
+<td>scale, durability, direct uploads</td>
+</tr>
+<tr>
+<td>Video streaming</td>
+<td>Object</td>
+<td>CDN-friendly, lifecycle tiers</td>
+</tr>
+<tr>
+<td>Backups/archives</td>
+<td>Object</td>
+<td>durability + archival tiers</td>
+</tr>
+<tr>
+<td>Data lake</td>
+<td>Object</td>
+<td>scale + analytics ecosystem</td>
+</tr>
+<tr>
+<td>Shared configuration files</td>
+<td>File</td>
+<td>POSIX semantics + immediate shared visibility</td>
+</tr>
+<tr>
+<td>Session storage</td>
+<td>Block or Redis</td>
+<td>performance; often better in-memory</td>
+</tr>
+</tbody>
+</table><hr>
+<h2 id="hybrid-architectures-common-in-production">4.3 Hybrid architectures (common in production)</h2>
+<h3 id="web-application-pattern">Web application pattern</h3>
+<ul>
+<li><strong>Block</strong>: database volumes (random I/O)</li>
+<li><strong>File</strong>: shared configs or shared workspaces</li>
+<li><strong>Object</strong>: uploads/static assets (scale + cost)</li>
+</ul>
+<h3 id="video-platform-pattern">Video platform pattern</h3>
+<ul>
+<li><strong>Object</strong>: raw + transcoded videos, CDN delivery</li>
+<li><strong>Block</strong>: relational metadata DB (titles, users, counts)</li>
+</ul>
+<p>Reason:</p>
+<ul>
+<li>large immutable blobs → object storage</li>
+<li>frequently updated/query-heavy metadata → block-backed DB</li>
+</ul>
+<hr>
+<h2 id="summary">7) Summary</h2>
+<ul>
+<li><strong>Block</strong>: fastest, disk-like, typically single-attach → best for DBs/VMs/transactions.</li>
+<li><strong>File</strong>: shared filesystem + POSIX + locking → best when multiple hosts need shared file access.</li>
+<li><strong>Object</strong>: HTTP + flat namespace + rich metadata + huge scale + lowest cost → best for unstructured, write-once-read-many data.</li>
+<li>Most real systems use <strong>all three</strong> because different data types have different access patterns and requirements.</li>
+</ul>
+<h1 id="object-storage-1">Object Storage</h1>
+<h2 id="definition-1">Definition</h2>
+<ul>
+<li><strong>Object storage</strong> is a storage paradigm where data is stored as independent <strong>objects</strong> rather than files in folders or raw disk blocks.</li>
+<li>Each object typically contains:
+<ul>
+<li><strong>Key / Object ID</strong> (unique identifier)</li>
+<li><strong>Data</strong> (the bytes: image/video/document/etc.)</li>
+<li><strong>Metadata</strong> (system + custom key-value pairs)</li>
+</ul>
+</li>
+<li>Object storage is designed for:
+<ul>
+<li>massive scale (millions → billions → trillions of objects)</li>
+<li>high durability and availability</li>
+<li>low cost per GB compared to file storage</li>
+<li>simple access over HTTP APIs</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="what-is-object-storage">1) What is object storage?</h2>
+<ul>
+<li>Object storage solves “store lots of unstructured blobs at scale” problems:
+<ul>
+<li>photos, videos, documents, backups, logs, datasets</li>
+</ul>
+</li>
+<li>Unlike:
+<ul>
+<li><strong>file storage</strong> (hierarchical paths + POSIX ops + shared mounts)</li>
+<li><strong>block storage</strong> (raw blocks + file system needed)</li>
+</ul>
+</li>
+<li>Object storage uses a <strong>flat namespace</strong>:
+<ul>
+<li>objects are addressed by a <strong>key</strong></li>
+<li>“folders” are usually just an illusion created by UI using <code>/</code> in keys</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="how-object-storage-works">2) How object storage works</h2>
+<h3 id="object-structure-key--data--metadata">2.1 Object structure (key + data + metadata)</h3>
+<ul>
+<li><strong>Key</strong>: unique string identifier (e.g., <code>users/123/avatar.jpg</code>)</li>
+<li><strong>Data</strong>: the binary content (KB → GB/TB range depending on provider)</li>
+<li><strong>Metadata</strong>:
+<ul>
+<li>system metadata (content-type, last-modified, size)</li>
+<li>custom metadata (uploader id, tags, processing status)</li>
+</ul>
+</li>
+</ul>
+<h3 id="access-model-httprest">2.2 Access model (HTTP/REST)</h3>
+<p>Common operations:</p>
+<ul>
+<li><strong>PUT</strong>: upload object</li>
+<li><strong>GET</strong>: download object</li>
+<li><strong>DELETE</strong>: remove object</li>
+<li>often also:
+<ul>
+<li>list objects by prefix</li>
+<li>generate pre-signed URLs for secure direct access</li>
+</ul>
+</li>
+</ul>
+<p>Why HTTP access is important:</p>
+<ul>
+<li>universally accessible from any language/platform</li>
+<li>browser-friendly (direct uploads/downloads)</li>
+<li>CDN-friendly (edge caching works naturally)</li>
+</ul>
+<h3 id="how-it-scales">2.3 How it scales</h3>
+<ul>
+<li>keys are distributed across many servers using partitioning/consistent hashing</li>
+<li>metadata and data are replicated/encoded across failure domains</li>
+<li>scale-out is achieved by adding more nodes behind the service</li>
+</ul>
+<hr>
+<h2 id="key-features-of-object-storage">3) Key features of object storage</h2>
+<ul>
+<li><strong>Massive scalability</strong>
+<ul>
+<li>designed to handle huge numbers of objects with minimal operational work</li>
+</ul>
+</li>
+<li><strong>High durability</strong>
+<ul>
+<li>cloud object stores commonly offer extremely high durability (e.g., “11 nines”)</li>
+</ul>
+</li>
+<li><strong>Rich metadata</strong>
+<ul>
+<li>attach application-specific metadata to objects</li>
+<li>enables lifecycle policies and automation</li>
+</ul>
+</li>
+<li><strong>Cost-effective storage</strong>
+<ul>
+<li>cheaper per GB than file storage</li>
+<li>supports tiering (hot → infrequent → archive)</li>
+</ul>
+</li>
+<li><strong>Global delivery support</strong>
+<ul>
+<li>pairs well with CDNs for low-latency reads worldwide</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="when-to-use-object-storage-1">4) When to use object storage</h2>
+<ul>
+<li><strong>Photo/video storage</strong>
+<ul>
+<li>user uploads, media libraries, thumbnails, originals</li>
+</ul>
+</li>
+<li><strong>Static assets</strong>
+<ul>
+<li>web images, JS/CSS bundles, downloadable artifacts</li>
+</ul>
+</li>
+<li><strong>Backups and archives</strong>
+<ul>
+<li>database backups, long-term retention logs</li>
+</ul>
+</li>
+<li><strong>Data lakes / analytics datasets</strong>
+<ul>
+<li>large immutable datasets for batch processing</li>
+</ul>
+</li>
+<li><strong>Write-once, read-many workloads</strong>
+<ul>
+<li>objects rarely updated; typically replaced by new versions</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="object-storage-in-system-design">5) Object storage in system design</h2>
+<p>Common architecture patterns:</p>
+<h3 id="direct-to-object-store-uploads">5.1 Direct-to-object-store uploads</h3>
+<ul>
+<li>client uploads directly to object storage using a <strong>pre-signed URL</strong></li>
+<li>benefits:
+<ul>
+<li>application servers don’t carry large file bytes</li>
+<li>reduces bandwidth and CPU load on your backend</li>
+<li>improves scalability</li>
+</ul>
+</li>
+</ul>
+<h3 id="cdn-in-front-of-object-storage">5.2 CDN in front of object storage</h3>
+<ul>
+<li>serve frequently accessed objects via CDN edge caches</li>
+<li>benefits:
+<ul>
+<li>lower latency globally</li>
+<li>reduced load/cost on origin (object storage)</li>
+</ul>
+</li>
+</ul>
+<h3 id="separate-metadata-store">5.3 Separate metadata store</h3>
+<ul>
+<li>object storage holds blobs</li>
+<li>database holds metadata/indexes (owner, permissions, captions, etc.)</li>
+<li>benefit:
+<ul>
+<li>efficient querying and access control without scanning object store listings</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="limitations-and-trade-offs">6) Limitations and trade-offs</h2>
+<ul>
+<li><strong>No in-place modification</strong>
+<ul>
+<li>updates require replacing the entire object</li>
+<li>inefficient for frequently edited large files</li>
+</ul>
+</li>
+<li><strong>Higher latency than block/file</strong>
+<ul>
+<li>typical object operations are slower (often 10–100ms)</li>
+<li>not suitable for transactional DB workloads</li>
+</ul>
+</li>
+<li><strong>No POSIX file semantics</strong>
+<ul>
+<li>no open/seek/write like a mounted filesystem</li>
+<li>many legacy apps can’t use it without changes</li>
+</ul>
+</li>
+<li><strong>Key design matters</strong>
+<ul>
+<li>listing and request distribution can depend on key prefixes</li>
+<li>poor key patterns can cause hot spots and throttling in some systems</li>
+</ul>
+</li>
+</ul>
+<h1 id="distributed-file-systems">Distributed File Systems</h1>
+<h2 id="definition-2">Definition</h2>
+<ul>
+<li>A <strong>distributed file system (DFS)</strong> stores files across <strong>multiple machines</strong> but presents a <strong>single unified filesystem</strong> to applications.</li>
+<li>From the application’s point of view, file access looks normal:
+<ul>
+<li><code>open("/data/logs/server.log")</code></li>
+</ul>
+</li>
+<li>Internally, the DFS:
+<ul>
+<li>finds which machines store the file (or its chunks)</li>
+<li>fetches the pieces in parallel</li>
+<li>assembles them transparently</li>
+</ul>
+</li>
+<li>DFSs are used to handle:
+<ul>
+<li><strong>massive storage</strong> (TB → PB+)</li>
+<li><strong>fault tolerance</strong> (survive machine failures)</li>
+<li><strong>high throughput</strong> (parallel reads/writes)</li>
+<li><strong>data locality</strong> (compute near data)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="what-is-a-distributed-file-system">1) What is a distributed file system?</h2>
+<ul>
+<li>A DFS is a filesystem that:
+<ul>
+<li>spans many nodes (storage servers)</li>
+<li>splits files into chunks/blocks distributed across nodes</li>
+<li>provides standard file operations (read/write/list) via a unified namespace</li>
+</ul>
+</li>
+<li>Key property:
+<ul>
+<li>clients don’t need to know where file data physically lives.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="why-distributed-file-systems-exist">2) Why distributed file systems exist</h2>
+<ul>
+<li><strong>Capacity limits</strong>
+<ul>
+<li>one machine cannot store petabytes reliably</li>
+</ul>
+</li>
+<li><strong>Single point of failure</strong>
+<ul>
+<li>losing one server should not lose all data or bring the system down</li>
+</ul>
+</li>
+<li><strong>Throughput scaling</strong>
+<ul>
+<li>many nodes can serve different chunks in parallel</li>
+</ul>
+</li>
+<li><strong>Large-scale data workloads</strong>
+<ul>
+<li>search indexes, analytics, ML training need high sequential throughput and parallelism</li>
+</ul>
+</li>
+<li><strong>Data locality</strong>
+<ul>
+<li>schedule computation on nodes where chunks already exist to reduce network transfer</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="core-architecture-patterns">3) Core architecture patterns</h2>
+<p>Distributed file systems typically follow patterns like:</p>
+<h3 id="chunked-storage-block-based">3.1 Chunked storage (block-based)</h3>
+<ul>
+<li>files are split into fixed-size chunks (e.g., 64MB/128MB in some systems)</li>
+<li>each chunk stored on multiple nodes (replication or erasure coding)</li>
+</ul>
+<h3 id="control-plane-vs-data-plane-split">3.2 Control plane vs data plane split</h3>
+<ul>
+<li><strong>metadata path</strong> (control plane): filename → chunk list → locations</li>
+<li><strong>data path</strong> (data plane): client reads/writes chunks directly from/to storage nodes</li>
+</ul>
+<p>This separation improves scalability:</p>
+<ul>
+<li>metadata operations are lightweight but frequent</li>
+<li>data transfers are heavy; handled separately and often parallelized</li>
+</ul>
+<hr>
+<h2 id="metadata-management">4) Metadata management</h2>
+<ul>
+<li>Metadata includes:
+<ul>
+<li>directory structure (namespaces)</li>
+<li>file permissions/ownership</li>
+<li>mapping: file → chunks → chunk locations</li>
+</ul>
+</li>
+<li>Common designs:
+<ul>
+<li><strong>centralized metadata server</strong>
+<ul>
+<li>simpler, but must scale and be highly available</li>
+</ul>
+</li>
+<li><strong>distributed metadata</strong>
+<ul>
+<li>scales better but is more complex (partitioning, consensus, caching)</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<p>Metadata is critical:</p>
+<ul>
+<li>if metadata service is down, you can’t locate file chunks even if data exists.</li>
+</ul>
+<hr>
+<h2 id="read-and-write-paths">5) Read and write paths</h2>
+<h3 id="read-path-typical">5.1 Read path (typical)</h3>
+<ol>
+<li>Client requests file open/read for <code>/path/file</code></li>
+<li>Client contacts metadata service to get:
+<ul>
+<li>chunk IDs</li>
+<li>replica locations for each chunk</li>
+</ul>
+</li>
+<li>Client reads chunks directly from storage nodes:
+<ul>
+<li>often in parallel for throughput</li>
+<li>may choose nearest/least-loaded replica</li>
+</ul>
+</li>
+<li>Client assembles chunks into file stream</li>
+</ol>
+<h3 id="write-path-typical">5.2 Write path (typical)</h3>
+<ol>
+<li>Client requests create/write</li>
+<li>Metadata service selects target nodes for chunk replicas</li>
+<li>Client writes chunk data to chosen nodes</li>
+<li>System ensures durability via:
+<ul>
+<li>replication acknowledgements</li>
+<li>checksums</li>
+<li>versioning/leases to avoid conflicting writes</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="consistency-models">6) Consistency models</h2>
+<p>DFS consistency varies by implementation and workload goals.</p>
+<p>Common models:</p>
+<ul>
+<li><strong>Strong consistency</strong>
+<ul>
+<li>reads see latest committed writes (harder to scale)</li>
+</ul>
+</li>
+<li><strong>Close-to-open consistency</strong>
+<ul>
+<li>once a writer closes a file, new readers opening it see updates</li>
+<li>common in network/distributed file systems</li>
+</ul>
+</li>
+<li><strong>Eventual consistency</strong>
+<ul>
+<li>updates propagate over time; readers may see stale data temporarily</li>
+</ul>
+</li>
+</ul>
+<p>Tradeoff:</p>
+<ul>
+<li>stronger consistency usually means higher coordination overhead and lower throughput.</li>
+</ul>
+<hr>
+<h2 id="fault-tolerance">7) Fault tolerance</h2>
+<p>DFS must survive node failures.</p>
+<p>Mechanisms:</p>
+<ul>
+<li><strong>Replication</strong>
+<ul>
+<li>store multiple copies of each chunk across nodes/racks/AZs</li>
+<li>if a node dies, other replicas serve reads</li>
+</ul>
+</li>
+<li><strong>Re-replication / healing</strong>
+<ul>
+<li>when replica count drops, system creates new replicas automatically</li>
+</ul>
+</li>
+<li><strong>Checksums</strong>
+<ul>
+<li>detect data corruption (bit rot, disk issues)</li>
+</ul>
+</li>
+<li><strong>Failure domain awareness</strong>
+<ul>
+<li>spread replicas across racks/zones so one rack failure doesn’t lose all copies</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="major-implementations">8) Major implementations</h2>
+<p>Common examples (by category):</p>
+<ul>
+<li><strong>Big data focused</strong>
+<ul>
+<li>HDFS (Hadoop Distributed File System)</li>
+</ul>
+</li>
+<li><strong>General distributed POSIX-like</strong>
+<ul>
+<li>CephFS, GlusterFS</li>
+</ul>
+</li>
+<li><strong>Cloud-managed</strong>
+<ul>
+<li>services that expose distributed filesystem semantics (varies by provider)</li>
+</ul>
+</li>
+</ul>
+<p>(Exact features differ: metadata design, consistency, performance targets.)</p>
+<hr>
+<h2 id="when-to-use-distributed-file-systems">9) When to use distributed file systems</h2>
+<p>Use DFS when you need:</p>
+<ul>
+<li><strong>petabyte-scale storage</strong> with a unified filesystem interface</li>
+<li><strong>high sequential throughput</strong> for large files (logs, datasets)</li>
+<li><strong>fault tolerance</strong> across many commodity machines</li>
+<li><strong>data locality</strong> for compute frameworks (batch jobs, ML training)</li>
+</ul>
+<p>Avoid DFS when:</p>
+<ul>
+<li>you mainly store immutable blobs and want lowest cost + global access → object storage is often better</li>
+<li>you need sub-ms latency random I/O for transactional workloads → block storage + DB is better</li>
+</ul>
+<h1 id="erasure-coding">Erasure Coding</h1>
+<h2 id="definition-3">Definition</h2>
+<ul>
+<li><strong>Erasure coding</strong> is a fault-tolerance technique that provides high durability by:
+<ul>
+<li>splitting data into <strong>fragments</strong></li>
+<li>adding <strong>redundant parity fragments</strong> using mathematical encoding</li>
+<li>distributing fragments across multiple nodes/failure domains</li>
+</ul>
+</li>
+<li>Key property:
+<ul>
+<li>you can lose some fragments and still <strong>reconstruct the original data</strong></li>
+</ul>
+</li>
+<li>Why it exists:
+<ul>
+<li>replication (e.g., 3 copies) is simple but has high storage overhead</li>
+<li>erasure coding achieves similar durability with <strong>much lower overhead</strong></li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="the-problem-with-replication">1) The problem with replication</h2>
+<h3 id="replication-approach">Replication approach</h3>
+<ul>
+<li>Typical durability method:
+<ul>
+<li>store <strong>multiple full copies</strong> of the same data on different machines (e.g., 3x replication)</li>
+</ul>
+</li>
+<li>Benefit:
+<ul>
+<li>simple reads and fast recovery (copy from another replica)</li>
+</ul>
+</li>
+<li>Major drawback: <strong>storage cost</strong>
+<ul>
+<li>3x replication = <strong>200% overhead</strong></li>
+<li>for every <strong>1 TB</strong> of real data, you store <strong>3 TB</strong></li>
+</ul>
+</li>
+</ul>
+<h3 id="why-this-becomes-expensive-at-scale">Why this becomes expensive at scale</h3>
+<ul>
+<li>object stores/data lakes/log archives can reach PB/EB scale</li>
+<li>3x replication multiplies storage bills dramatically</li>
+<li>you want durability comparable to replication, but at lower storage cost</li>
+</ul>
+<hr>
+<h2 id="how-erasure-coding-works-intuition">2) How erasure coding works (intuition)</h2>
+<p>Erasure coding replaces “copy the whole thing” with “store pieces + parity”.</p>
+<h3 id="core-idea-k--m">Core idea (k + m)</h3>
+<ul>
+<li>Split the data into:
+<ul>
+<li><strong>k data fragments</strong></li>
+</ul>
+</li>
+<li>Compute:
+<ul>
+<li><strong>m parity fragments</strong> (redundant information)</li>
+</ul>
+</li>
+<li>Store <strong>k + m</strong> fragments on different nodes</li>
+</ul>
+<p>Durability property:</p>
+<ul>
+<li>you can reconstruct the original data from <strong>any k fragments</strong></li>
+<li>meaning you can lose up to <strong>m fragments</strong> and still recover the data</li>
+</ul>
+<h3 id="example-intuition">Example intuition</h3>
+<ul>
+<li>If you use a <code>(k=6, m=3)</code> scheme:
+<ul>
+<li>store 9 fragments total</li>
+<li>tolerate losing any 3 fragments</li>
+</ul>
+</li>
+<li>Storage overhead:
+<ul>
+<li>total stored / original = <code>(k + m) / k</code></li>
+<li>for (6+3)/6 = 1.5 → <strong>50% overhead</strong></li>
+<li>compared to 3x replication (200% overhead)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="reed-solomon-encoding">3) Reed-Solomon encoding</h2>
+<ul>
+<li><strong>Reed-Solomon (RS)</strong> is a widely used erasure coding algorithm.</li>
+<li>It works over finite fields and creates parity fragments such that:
+<ul>
+<li>any subset of k fragments is enough to reconstruct the original data</li>
+</ul>
+</li>
+<li>Why it’s popular:
+<ul>
+<li>strong, well-studied fault tolerance guarantees</li>
+<li>widely implemented in storage systems and object stores</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="the-encoding-and-decoding-process">4) The encoding and decoding process</h2>
+<h3 id="encoding-write-path">4.1 Encoding (write path)</h3>
+<ol>
+<li>Take an object/file and split it into <strong>k equal-sized chunks</strong></li>
+<li>Apply RS encoding to compute <strong>m parity chunks</strong></li>
+<li>Distribute the <strong>k data + m parity</strong> chunks across different nodes/racks/AZs</li>
+<li>Store metadata:
+<ul>
+<li>which chunks exist</li>
+<li>where they are located</li>
+<li>which scheme <code>(k, m)</code> is used</li>
+</ul>
+</li>
+</ol>
+<h3 id="decoding-readrecovery-path">4.2 Decoding (read/recovery path)</h3>
+<ol>
+<li>When reading, fetch fragments from storage nodes</li>
+<li>If some fragments are missing/unavailable:
+<ul>
+<li>fetch enough remaining fragments (any k)</li>
+</ul>
+</li>
+<li>Use RS decoding to reconstruct missing data and/or produce the original object</li>
+<li>Optionally repair:
+<ul>
+<li>regenerate missing fragments and re-store them to restore redundancy</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="real-world-implementations">5) Real-world implementations</h2>
+<p>Erasure coding is commonly used in:</p>
+<ul>
+<li><strong>Object storage</strong>
+<ul>
+<li>durability at low cost for large, mostly immutable objects</li>
+</ul>
+</li>
+<li><strong>Distributed file systems</strong>
+<ul>
+<li>reduce storage overhead for cold data while retaining fault tolerance</li>
+</ul>
+</li>
+</ul>
+<p>Examples mentioned:</p>
+<ul>
+<li><strong>Amazon S3</strong></li>
+<li><strong>HDFS</strong></li>
+<li><strong>Ceph</strong></li>
+</ul>
+<p>(Implementations differ in chunk sizes, placement rules, and when EC is applied—hot vs cold tiers.)</p>
+<hr>
+<h2 id="erasure-coding-vs-replication">6) Erasure coding vs replication</h2>
+<h3 id="replication">Replication</h3>
+<ul>
+<li>Pros:
+<ul>
+<li>simple</li>
+<li>fast reads (multiple full copies)</li>
+<li>fast recovery (copy replica)</li>
+<li>better for small objects / hot data</li>
+</ul>
+</li>
+<li>Cons:
+<ul>
+<li>expensive storage overhead (e.g., 3x)</li>
+</ul>
+</li>
+</ul>
+<h3 id="erasure-coding-1">Erasure coding</h3>
+<ul>
+<li>Pros:
+<ul>
+<li>much lower storage overhead for high durability</li>
+<li>ideal for massive-scale storage (PB/EB)</li>
+</ul>
+</li>
+<li>Cons:
+<ul>
+<li>higher compute cost (encoding/decoding)</li>
+<li>slower reads during degraded mode (must fetch multiple fragments)</li>
+<li>rebuild/repair can be network- and CPU-intensive</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="summary-1">Summary</h2>
+<ul>
+<li>Replication gives durability by storing full copies but becomes very costly at scale.</li>
+<li>Erasure coding achieves similar durability by storing <strong>data fragments + parity</strong>.</li>
+<li>With a <code>(k, m)</code> scheme, you can lose <strong>m fragments</strong> and still recover data, often with far less storage overhead than replication.</li>
+</ul>
+</div>
+</body>
+
+</html>

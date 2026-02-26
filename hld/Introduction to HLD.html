@@ -1,0 +1,690 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Introduction to HLD</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="what-is-system-design">What is System Design?</h1>
+<ul>
+<li><strong>System design</strong>: defining how software <strong>components interact</strong> to meet:
+<ul>
+<li><strong>Functional requirements</strong> (what the system does)</li>
+<li><strong>Non-functional requirements</strong> (how well: scalability, availability, latency, reliability, cost)</li>
+</ul>
+</li>
+<li>It’s mainly <strong>architecture + trade-offs</strong> (not coding).</li>
+</ul>
+<h2 id="what-you-decide">What you decide</h2>
+<ul>
+<li><strong>Architecture style</strong>: monolith vs microservices vs event-driven.</li>
+<li><strong>Core components</strong>: services/servers, DBs, caches, load balancers, queues, APIs.</li>
+<li><strong>Interfaces/communication</strong>: REST/gRPC, sync vs async, protocols.</li>
+<li><strong>Data</strong>: schema/modeling, storage choice, consistency guarantees, access patterns.</li>
+</ul>
+<h2 id="big-questions-what-interviewsdesigns-revolve-around">10 big questions (what interviews/designs revolve around)</h2>
+<ul>
+<li>Scalability</li>
+<li>Latency/performance</li>
+<li>Communication between components</li>
+<li>Data management</li>
+<li>Fault tolerance/reliability</li>
+<li>Security</li>
+<li>Maintainability/extensibility</li>
+<li>Cost efficiency</li>
+<li>Observability/monitoring</li>
+<li>Compliance/privacy</li>
+</ul>
+<h2 id="key-components-typical">Key components (typical)</h2>
+<ul>
+<li><strong>Client/Frontend</strong>: UI + input, calls backend.</li>
+<li><strong>Server/Backend</strong>: routing, business logic, orchestration.</li>
+<li><strong>Database/Storage</strong>: SQL/NoSQL, cache, object storage; durability + querying.</li>
+<li><strong>Networking layer</strong>: load balancers, API gateway, service discovery, protocols.</li>
+<li><strong>Third-party services</strong>: payments, email/SMS, auth, analytics, etc.</li>
+</ul>
+<h2 id="process-practical-step-by-step">Process (practical step-by-step)</h2>
+<ol>
+<li>
+<p><strong>Requirements (FR + NFR)</strong></p>
+<ul>
+<li>Define core flows (e.g., create/read/update actions).</li>
+<li>Identify users, expected growth, traffic patterns, data volume.</li>
+<li>Note constraints (tech stack, budget, region, compliance).</li>
+</ul>
+</li>
+<li>
+<p><strong>Back-of-the-envelope estimates</strong></p>
+<ul>
+<li>Roughly quantify: <strong>RPS/QPS</strong>, peak vs average, read/write ratio.</li>
+<li>Data sizing: objects/day, storage/year, index size, retention.</li>
+<li>Bandwidth: payload sizes, egress/ingress.</li>
+<li>Output: “order of magnitude” numbers that constrain the design.</li>
+</ul>
+</li>
+<li>
+<p><strong>High-Level Design (HLD)</strong></p>
+<ul>
+<li>List major building blocks: client → LB/API → services → data stores.</li>
+<li>Define <strong>data flow</strong> for key endpoints (write path + read path).</li>
+<li>Identify external dependencies (3rd-party APIs, queues, search).</li>
+<li>Decide sync vs async boundaries (what must be immediate vs eventual).</li>
+</ul>
+</li>
+<li>
+<p><strong>Data model + API design</strong></p>
+<ul>
+<li>Choose storage types per need (relational vs NoSQL vs time-series vs object store).</li>
+<li>Define core entities + keys + indexes (optimize for access patterns).</li>
+<li>Define APIs/events (endpoints, request/response, idempotency, pagination).</li>
+</ul>
+</li>
+<li>
+<p><strong>Deep dive (per component)</strong></p>
+<ul>
+<li>Caching strategy (what to cache, TTL, invalidation).</li>
+<li>Concurrency handling (locks, optimistic concurrency, idempotency keys).</li>
+<li>Scaling approach: horizontal scaling, statelessness, sharding/partitioning.</li>
+<li>Reliability: replication, failover, retries/timeouts, circuit breakers.</li>
+<li>Consistency choices: strong vs eventual; where it matters.</li>
+</ul>
+</li>
+<li>
+<p><strong>Bottlenecks + trade-offs</strong></p>
+<ul>
+<li>Find single points of failure (SPOFs) and remove/mitigate.</li>
+<li>Locate hotspots (DB write limits, fanout reads, cache stampede).</li>
+<li>Make explicit choices (e.g., eventual consistency to increase availability).</li>
+<li>Capacity limits + fallback modes (degrade gracefully under load).</li>
+</ul>
+</li>
+<li>
+<p><strong>Review + iterate</strong></p>
+<ul>
+<li>Re-check against requirements + estimates.</li>
+<li>Explain why each major choice exists (what problem it solves).</li>
+<li>Stress-test mentally: spikes, partial outages, data growth, abuse/security.</li>
+<li>Refine design; document assumptions.</li>
+</ul>
+</li>
+</ol>
+<h1 id="scalability">Scalability</h1>
+<ul>
+<li><strong>Scalability</strong>: ability to handle <strong>increasing load</strong> by adding resources, <strong>without a major redesign</strong>.</li>
+</ul>
+<h2 id="how-to-measure-it-make-it-concrete">How to measure it (make it concrete)</h2>
+<ul>
+<li><strong>Load metrics</strong>: RPS/QPS, concurrent users, data volume, throughput (GB/s), message rate.</li>
+<li><strong>Performance under load</strong>: how latency changes as load increases:
+<ul>
+<li><strong>sublinear</strong> (great) / <strong>linear</strong> (predictable) degradation = healthy</li>
+<li><strong>superlinear spikes</strong> (sudden big latency jump) / timeouts = bottleneck forming / system breaking</li>
+</ul>
+</li>
+</ul>
+<h2 id="scale-up-vertical">Scale Up (Vertical)</h2>
+<ul>
+<li>Add power to one machine: more <strong>CPU</strong>, <strong>RAM</strong>, faster <strong>SSD</strong>, better <strong>network</strong>.</li>
+<li><strong>Pros</strong>: simplest (often no code change), low latency (everything local), no distributed complexity.</li>
+<li><strong>Cons</strong>: hard machine limits, <strong>single point of failure</strong>, cost rises sharply, upgrades can cause downtime.</li>
+<li><strong>Use when</strong>: early stage, moderate growth, workloads needing locality/strong consistency (often DBs).</li>
+</ul>
+<h2 id="scale-out-horizontal">Scale Out (Horizontal)</h2>
+<ul>
+<li>Add more machines + distribute traffic (usually via a <strong>load balancer</strong>).</li>
+<li><strong>Pros</strong>: expands capacity by adding nodes, better fault tolerance, often cheaper per capacity, can deploy closer to users.</li>
+<li><strong>Cons</strong>: distributed complexity (debugging, coordination), data consistency challenges, network overhead, requires careful state management.</li>
+</ul>
+<h3 id="stateless-vs-stateful-core-requirement-for-app-tier-scale-out">Stateless vs Stateful (core requirement for app-tier scale-out)</h3>
+<ul>
+<li><strong>Stateful app servers</strong> store session locally → need sticky routing → hotspots + hard to add/remove nodes.</li>
+<li><strong>Stateless app servers</strong> keep no local session → any node can serve any request.
+<ul>
+<li>Move state to shared systems:
+<ul>
+<li>sessions → <strong>Redis/Memcached</strong></li>
+<li>auth → <strong>JWT</strong></li>
+<li>files → <strong>object storage (S3)</strong></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<h2 id="scaling-different-layers-what-usually-happens">Scaling different layers (what usually happens)</h2>
+<h3 id="application-tier-usually-easiest">Application tier (usually easiest)</h3>
+<ul>
+<li>Make services stateless, put behind LB.</li>
+<li>Scale with replicas/autoscaling; deploy across multiple AZs for resilience.</li>
+</ul>
+<h3 id="database-tier-usually-hardest-stateful">Database tier (usually hardest; stateful)</h3>
+<ul>
+<li><strong>Read replicas</strong> (read-heavy systems; often 10:1+ reads:writes)
+<ul>
+<li>Primary handles writes; replicas serve reads.</li>
+<li>Tradeoff: <strong>replication lag</strong> (stale reads), doesn’t fix write bottlenecks.</li>
+</ul>
+</li>
+<li><strong>Sharding/partitioning</strong> (when writes or dataset outgrow one DB)
+<ul>
+<li>Split data by shard key (often userId).</li>
+<li>Pros: scales reads+writes; smaller per-shard working set.</li>
+<li>Cons: cross-shard queries/joins expensive; cross-shard transactions hard; rebalancing operationally painful.</li>
+<li>Common strategies: <strong>range</strong>, <strong>hash</strong>, <strong>directory/lookup</strong>.</li>
+</ul>
+</li>
+<li><strong>NoSQL</strong> (Cassandra/Mongo/DynamoDB)
+<ul>
+<li>Designed for horizontal scaling; often trades joins/strong consistency for availability/scale.</li>
+</ul>
+</li>
+</ul>
+<h3 id="cache-tier">Cache tier</h3>
+<ul>
+<li>Purpose: reduce DB load + improve latency; often handles orders of magnitude more ops than DB.</li>
+<li>Patterns: <strong>cache-aside</strong>; scale via clustering/partitioning; consistent hashing often used for key distribution.</li>
+</ul>
+<h3 id="message-queue-tier">Message queue tier</h3>
+<ul>
+<li>Decouples producers/consumers; absorbs bursts; enables async processing.</li>
+<li>Parallelism via partitions/consumer groups (e.g., Kafka).</li>
+</ul>
+<h2 id="growth-path-example-0-→-millions-users--bottleneck-migration">Growth path example (0 → millions users) = bottleneck migration</h2>
+<ol>
+<li><strong>Single server</strong>: simple; app + DB compete for CPU/RAM.</li>
+<li><strong>Separate DB</strong>: DB tuned independently; DB becomes bottleneck.</li>
+<li><strong>Add cache</strong>: offload hot reads; app server becomes bottleneck.</li>
+<li><strong>Multiple app servers + LB</strong>: app scales; DB bottleneck returns (more traffic reaches DB).</li>
+<li><strong>Read replicas</strong>: scale reads; accept lag; writes become bottleneck.</li>
+<li><strong>Sharding</strong>: scale writes+data; complexity becomes the main cost.</li>
+</ol>
+<h2 id="key-takeaways">Key takeaways</h2>
+<ul>
+<li>Scaling = <strong>bottleneck management</strong>: identify the limiting tier first.</li>
+<li>Vertical scaling buys time; horizontal scaling buys headroom but adds complexity.</li>
+<li>Common “scale recipe”: <strong>LB + stateless app tier + cache + async queue + DB replicas/shards</strong>.</li>
+</ul>
+<h1 id="availability">Availability</h1>
+<ul>
+<li><strong>Availability</strong>: % of time the system is <strong>operational and reachable</strong>.</li>
+<li><strong>≠ Reliability</strong>: availability = “up”; reliability = “correct/consistent results while up”.</li>
+</ul>
+<h2 id="measuring-availability">Measuring availability</h2>
+<ul>
+<li><strong>Availability = Uptime / (Uptime + Downtime)</strong></li>
+<li>Intuition: each extra “9” dramatically cuts allowed downtime:
+<ul>
+<li><strong>99%</strong>: ~3.65 days/year</li>
+<li><strong>99.9%</strong>: ~8.76 hours/year</li>
+<li><strong>99.99%</strong>: ~52.6 minutes/year</li>
+<li><strong>99.999%</strong>: ~5.26 minutes/year</li>
+</ul>
+</li>
+</ul>
+<h2 id="series-vs-parallel-why-redundancy-matters">Series vs Parallel (why redundancy matters)</h2>
+<ul>
+<li><strong>Series (all must work)</strong>: overall availability <strong>multiplies</strong> → every extra dependency lowers uptime.
+<ul>
+<li>e.g., 3 components at 99.9% ⇒ ~99.7% combined.</li>
+</ul>
+</li>
+<li><strong>Parallel (any can work)</strong>: overall failure needs <strong>all</strong> replicas to fail → availability increases sharply.
+<ul>
+<li>Two 99.9% instances behind a LB can approach “five/six nines” <em>if failures aren’t correlated</em>.</li>
+</ul>
+</li>
+</ul>
+<h2 id="common-failure-modes-what-you-design-around">Common failure modes (what you design around)</h2>
+<ul>
+<li><strong>Hardware</strong>: disks/servers/switches/power supplies fail routinely; at scale this is normal, not rare.</li>
+<li><strong>Software</strong>: bugs, memory leaks, deadlocks, cascading failures (one dependency fails → others overload and fail).</li>
+<li><strong>Network</strong>: packet loss, latency spikes, partitions, DNS failures (often intermittent + hard to debug).</li>
+<li><strong>Human error</strong> (often dominant): config mistakes, bad deploys/migrations, accidental deletes, poor capacity planning → need automation/guardrails/rollback.</li>
+</ul>
+<h2 id="redundancy--foundation-of-availability">Redundancy = foundation of availability</h2>
+<ul>
+<li>“If you have 1 and it fails, you have 0.”</li>
+<li>Real HA needs redundancy <strong>at every layer</strong> (DNS/LB/app/DB). Redundant app servers don’t help if DB is a single point.</li>
+<li>Redundancy costs money + operational complexity; choose based on downtime tolerance.</li>
+</ul>
+<h3 id="active–passive-standby">Active–Passive (standby)</h3>
+<ul>
+<li>One node active; standby takes over on failure (common for <strong>leader/stateful</strong> components like DB primaries).</li>
+<li><strong>Pros</strong>: simpler, clear source of truth, standby can be cheaper.</li>
+<li><strong>Cons</strong>: failover delay (detect → promote → reroute), standby may be less “battle-tested”, split-brain risk.</li>
+<li>Standby readiness:
+<ul>
+<li><strong>Cold</strong>: off → minutes (cheap, slow)</li>
+<li><strong>Warm</strong>: running/not serving → seconds–minutes</li>
+<li><strong>Hot</strong>: synced/ready → seconds (fast, expensive; often implies tighter replication)</li>
+</ul>
+</li>
+</ul>
+<h3 id="active–active">Active–Active</h3>
+<ul>
+<li>Multiple nodes serve traffic simultaneously; failures handled by routing away (no “promotion” step).</li>
+<li><strong>Pros</strong>: minimal failover delay, all nodes exercised, better utilization.</li>
+<li><strong>Cons</strong>: harder for <strong>stateful</strong> systems (shared state/consistency); usually needs stateless app tier + shared stores.</li>
+</ul>
+<h2 id="geographic-redundancy-bigger-blast-radius-protection">Geographic redundancy (bigger blast-radius protection)</h2>
+<ul>
+<li><strong>AZ (multi–data center in same region)</strong>: low latency, good default for HA.</li>
+<li><strong>Multi-region</strong>: survives regional disasters; replication is harder (often async due to latency).</li>
+<li><strong>Multi-cloud</strong>: protects against cloud-provider outage; highest ops overhead.</li>
+</ul>
+<h2 id="high-availability-patterns-most-common">High-availability patterns (most common)</h2>
+<ol>
+<li><strong>LB + multiple backends</strong>
+<ul>
+<li>Health checks remove failed nodes; add nodes without downtime.</li>
+<li>LB itself must be redundant (managed LBs usually handle this).</li>
+</ul>
+</li>
+<li><strong>DB replication + automatic failover</strong>
+<ul>
+<li>Core idea: avoid a single DB instance being the SPOF by keeping replicas + a failover plan.</li>
+<li>Replication modes (availability vs correctness trade-off): -
+<ul>
+<li><strong>Synchronous</strong>: commit waits for replica ack → <strong>RPO ~ 0</strong> (no data loss) but higher write latency.</li>
+<li><strong>Asynchronous</strong>: commit returns immediately → better latency but <strong>replication lag</strong> → potential data loss on failover.</li>
+<li><strong>Semi-sync</strong>: wait for at least one replica, others async → middle ground.</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Queue-based load leveling</strong>
+<ul>
+<li>Buffers spikes; decouples producer/consumer; retries without losing work; scale workers by queue depth.</li>
+</ul>
+</li>
+<li><strong>Circuit breaker</strong>
+<ul>
+<li>Core idea: if a dependency is failing, <strong>fail fast</strong> instead of piling on more load.</li>
+<li>How it improves availability:
+<ul>
+<li>Preserves resources (threads, connections) for healthy parts of the system.</li>
+<li>Reduces cascading failure (A calls B; B slows; A times out; A retries; everything melts).</li>
+</ul>
+</li>
+<li>States:<br>
+-  <strong>Closed</strong>: normal; track failure rate/latency.<br>
+-  <strong>Open</strong>: short-circuit requests immediately (fast failure).<br>
+-  <strong>Half-Open</strong>: allow limited probe traffic to test recovery.</li>
+<li>Usually paired with:<br>
+-  <strong>Timeouts</strong> (no infinite waits)<br>
+-  <strong>Retries with backoff + jitter</strong><br>
+-  <strong>Fallbacks</strong> (serve cached/stale data, degraded mode)<br>
+-  <strong>Bulkheads</strong> (isolate resources per dependency)</li>
+</ul>
+</li>
+</ol>
+<h1 id="reliability">Reliability</h1>
+<ul>
+<li><strong>Reliability</strong>: system performs its intended function <strong>correctly and consistently</strong> over time, even with faults.</li>
+<li>Availability = “up”; reliability = “correct”.
+<ul>
+<li>Always-up payments that sometimes <strong>double-charge</strong> = available, not reliable.</li>
+</ul>
+</li>
+</ul>
+<h2 id="reliability-vs-related-concepts">Reliability vs related concepts</h2>
+<ul>
+<li><strong>Availability</strong>: responds (HTTP 200)</li>
+<li><strong>Reliability</strong>: correct response (correct balance)</li>
+<li><strong>Fault tolerance</strong>: keeps working with failures (replica down)</li>
+<li><strong>Durability</strong>: data not lost despite failures (writes survive)</li>
+</ul>
+<h2 id="measuring-reliability">Measuring reliability</h2>
+<ul>
+<li><strong>MTBF</strong> = operating time / failures (higher = fewer failures)</li>
+<li><strong>MTTR</strong> = downtime / failures (lower = faster recovery)</li>
+<li><strong>Error rate</strong> = failed / total requests (typical targets: critical &lt;0.01%, standard &lt;0.1%, tolerant &lt;1%)</li>
+<li><strong>Data correctness</strong> = correct / total responses (catches “silent wrong answers”)</li>
+</ul>
+<h2 id="why-systems-become-unreliable">Why systems become unreliable</h2>
+<p>Hardware failures · software bugs (often systematic; worst are silent wrong results) · config errors · human error · overload + cascading failures (timeouts/retries amplify load)</p>
+<h2 id="principles">Principles</h2>
+<p>Redundancy · failover · load balancing · monitoring/alerting · graceful degradation</p>
+<h2 id="techniques">Techniques</h2>
+<ol>
+<li>
+<p><strong>Redundant architecture</strong></p>
+<ul>
+<li>multiple instances + health checks + routing around failures.</li>
+</ul>
+</li>
+<li>
+<p><strong>Data replication</strong></p>
+<ul>
+<li>replicas across nodes/AZs/regions; choose sync/async based on RPO/latency tradeoff.</li>
+</ul>
+</li>
+<li>
+<p><strong>Graceful degradation (stay correct by reducing scope)</strong></p>
+<ul>
+<li>Goal: keep <strong>core flows</strong> working when dependencies are unhealthy or capacity is strained.</li>
+<li>Typical playbook:
+<ul>
+<li><strong>Shed load</strong> on non-critical paths first (recommendations, feeds, analytics, image processing).</li>
+<li>Prefer <strong>stale-but-correct-enough</strong> data over errors (cached inventory/last-known profile).</li>
+<li>Swap expensive operations for cheaper ones (precomputed results, smaller responses, lower fidelity).</li>
+<li>Queue work instead of doing it inline (send email/notifications asynchronously).</li>
+</ul>
+</li>
+<li>Example (e-commerce):
+<ul>
+<li><strong>Full</strong>: personalized recs + real-time inventory + all payment methods</li>
+<li><strong>Partial</strong>: generic recs + cached inventory + primary payment only</li>
+<li><strong>Core-only</strong>: browse + checkout basics</li>
+<li><strong>Emergency</strong>: serve cached pages; accept orders into a queue for later processing</li>
+</ul>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>Circuit breaker (prevent cascades)</strong></p>
+<ul>
+<li>Problem: when a dependency is slow/failing, callers pile on → thread/connection exhaustion → cascading outage.</li>
+<li>Circuit breaker behavior:
+<ul>
+<li><strong>Closed</strong>: normal; track failures/latency.</li>
+<li><strong>Open</strong>: fail fast immediately (don’t call dependency).</li>
+<li><strong>Half-open</strong>: allow limited probe traffic to test recovery.</li>
+</ul>
+</li>
+<li>Usually combined with:
+<ul>
+<li><strong>Timeouts</strong> (cap waiting)</li>
+<li><strong>Retries with backoff + jitter</strong> (avoid retry storms)</li>
+<li><strong>Fallbacks</strong> (cache, default response, degrade mode)</li>
+<li><strong>Bulkheads</strong> (separate thread/connection pools per dependency so one failure can’t sink everything)</li>
+</ul>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>Idempotency (make retries safe)</strong></p>
+<ul>
+<li>Problem: network failures/timeouts mean the client can’t tell if the server applied the request; retry can cause duplicates.</li>
+<li><strong>Idempotency key</strong> pattern:
+<ul>
+<li>Client sends a unique key per logical operation (e.g., <code>abc123</code> for “charge $100”).</li>
+<li>Server stores key → result/receipt (or “in-progress”).</li>
+<li>Retry with same key returns the stored result <strong>without re-executing</strong>.</li>
+</ul>
+</li>
+<li>Where it matters most:
+<ul>
+<li>money movement (payments/refunds), order creation, account changes.</li>
+</ul>
+</li>
+<li>Common requirements:
+<ul>
+<li>key must be <strong>unique per operation</strong> (not per HTTP attempt)</li>
+<li>server needs <strong>dedupe storage</strong> + retention window</li>
+<li>handle <strong>concurrency</strong> (two requests with same key at once) safely</li>
+</ul>
+</li>
+</ul>
+</li>
+</ol>
+<h1 id="single-point-of-failure-spof">Single Point of Failure (SPOF)</h1>
+<ul>
+<li><strong>SPOF</strong>: a component whose failure can <strong>take down the whole system</strong> (or cause major outage/data unavailability).</li>
+<li>Goal: failures are inevitable; design so a single failure <strong>doesn’t stop the system</strong> → improves <strong>availability + reliability</strong>.</li>
+</ul>
+<h2 id="what-counts-as-a-spof-typical">What counts as a SPOF (typical)</h2>
+<ul>
+<li>Single instance of: load balancer, DB, cache, server, network link, power, etc. <strong>without redundancy</strong>.</li>
+</ul>
+<h2 id="example-common-spofs-in-a-simple-stack">Example: common SPOFs in a simple stack</h2>
+<ul>
+<li><strong>Load Balancer (single)</strong>: if it fails, clients can’t reach app servers → total outage.</li>
+<li><strong>Database (single)</strong>: if it fails, data unavailable + possible data loss → outage.</li>
+<li><strong>Cache (single)</strong>: usually <strong>not a “hard” SPOF</strong> (system can run), but causes <strong>DB overload + latency spike</strong>.</li>
+<li><strong>App servers</strong> with multiple instances: not a SPOF (assuming traffic can be routed to healthy ones).</li>
+</ul>
+<h2 id="how-to-identify-spofs">How to identify SPOFs</h2>
+<ol>
+<li><strong>Map architecture</strong>
+<ul>
+<li>list components + dependencies; look for “only one of X”.</li>
+</ul>
+</li>
+<li><strong>Dependency analysis</strong>
+<ul>
+<li>if many services depend on one component with no backup → likely SPOF.</li>
+</ul>
+</li>
+<li><strong>Failure impact (“what if”)</strong>
+<ul>
+<li>ask: <em>if this dies, do we stop or severely degrade?</em></li>
+</ul>
+</li>
+<li><strong>Chaos testing</strong>
+<ul>
+<li>inject failures (e.g., kill instances) to reveal hidden SPOFs (Chaos Monkey-style).</li>
+</ul>
+</li>
+</ol>
+<h2 id="how-to-avoid-spofs-practical-strategies">How to avoid SPOFs (practical strategies)</h2>
+<ul>
+<li><strong>Redundancy</strong>
+<ul>
+<li>run multiple instances (active-active) or standby (active-passive).</li>
+</ul>
+</li>
+<li><strong>Load balancing</strong>
+<ul>
+<li>spread traffic + remove unhealthy nodes; also make the <strong>LB itself redundant</strong>.</li>
+</ul>
+</li>
+<li><strong>Data replication</strong>
+<ul>
+<li>keep copies of data so one node/zone failure isn’t fatal:</li>
+<li><strong>sync</strong> = consistent but higher latency; <strong>async</strong> = faster but possible lag/inconsistency.</li>
+</ul>
+</li>
+<li><strong>Geographic distribution</strong>
+<ul>
+<li>multiple AZs/regions; use <strong>CDNs</strong> for static content; multi-region for regional outages.</li>
+</ul>
+</li>
+<li><strong>Graceful failure handling</strong>
+<ul>
+<li>degrade non-critical features (e.g., recommendations off) instead of full outage; use failover.</li>
+</ul>
+</li>
+<li><strong>Monitoring + alerting + self-healing</strong>
+<ul>
+<li>health checks, automated alerts, auto-replace failed nodes (autoscaling), fast detection → lower MTTR.</li>
+</ul>
+</li>
+</ul>
+<h1 id="latency-vs-throughput-vs-bandwidth">Latency vs Throughput vs Bandwidth</h1>
+<ul>
+<li>They measure <strong>different things</strong>:
+<ul>
+<li><strong>Latency</strong>: time for <strong>one request</strong> (delay; often <strong>RTT</strong>).</li>
+<li><strong>Throughput</strong>: <strong>work per time</strong> (RPS/TPS, MB/s achieved).</li>
+<li><strong>Bandwidth</strong>: <strong>max capacity</strong> (theoretical transfer rate).</li>
+</ul>
+</li>
+</ul>
+<h2 id="highway-analogy">Highway analogy</h2>
+<ul>
+<li><strong>Bandwidth</strong> = lanes.</li>
+<li><strong>Throughput</strong> = cars/hour actually passing (depends on congestion/accidents).</li>
+<li><strong>Latency</strong> = travel time for one car.</li>
+<li>High bandwidth can still have <strong>low throughput</strong> and <strong>high latency</strong>.</li>
+</ul>
+<hr>
+<h2 id="latency">Latency</h2>
+<ul>
+<li><strong>Latency = propagation + transmission + processing + queuing</strong>
+<ul>
+<li><strong>Propagation</strong>: distance limit (light in fiber ~200,000 km/s; ~30ms just to cross Atlantic one-way-ish scale).</li>
+<li><strong>Transmission</strong>: packet size / link rate.</li>
+<li><strong>Processing</strong>: routers/LB/server work.</li>
+<li><strong>Queuing</strong>: waiting under load (often the “spike” cause).</li>
+</ul>
+</li>
+<li><strong>Measure with percentiles</strong> (average hides pain): <strong>p50, p95, p99, p99.9</strong>
+<ul>
+<li>p99=500ms means <strong>1%</strong> of requests are ≥500ms (can be huge at scale).</li>
+</ul>
+</li>
+<li><strong>Common drivers</strong>: distance, congestion, server CPU, slow DB queries, DNS, TLS (adds 1–2 RTTs).</li>
+<li><strong>Reduce latency</strong>: CDN/edge, caching, connection pooling/keep-alives, DB indexes/query tuning, geo placement, HTTP/2/3.</li>
+</ul>
+<hr>
+<h2 id="throughput">Throughput</h2>
+<ul>
+<li><strong>Definition</strong>: completed work per time (e.g., <strong>RPS/TPS</strong>).</li>
+<li><strong>Not the same as bandwidth</strong>:
+<ul>
+<li>bandwidth = max possible, throughput = actual achieved (lower due to overhead, loss, processing limits).</li>
+</ul>
+</li>
+<li><strong>Useful mental math</strong>:
+<ul>
+<li>1 worker: <code>throughput ≈ 1 / latency</code></li>
+<li>N workers: <code>throughput ≈ N / latency</code></li>
+</ul>
+</li>
+<li><strong>Typical limiters</strong>: CPU, memory, disk/network I/O, connection limits, lock contention.</li>
+<li><strong>Improve throughput</strong>: scale out/increase resources, async work, batching, caching, pooling, better load balancing.</li>
+</ul>
+<hr>
+<h2 id="bandwidth">Bandwidth</h2>
+<ul>
+<li><strong>Definition</strong>: maximum data transfer rate (bps: Kbps/Mbps/Gbps).</li>
+<li>Exists beyond networks: <strong>memory</strong>, <strong>disk</strong>, <strong>bus</strong> bandwidth too.</li>
+<li><strong>Bandwidth–Delay Product (BDP)</strong>: <code>BDP = bandwidth × latency</code>
+<ul>
+<li>meaning: how much data can be <strong>in flight</strong> at once.</li>
+<li>If TCP window &lt; BDP, you <strong>can’t fully use</strong> available bandwidth.</li>
+</ul>
+</li>
+</ul>
+<h1 id="consistent-hashing">Consistent Hashing</h1>
+<ul>
+<li>Used to route <strong>keys/requests → nodes</strong> in systems where nodes are <strong>added/removed</strong> often.</li>
+<li>Fixes the problem with naive routing: <code>hash(key) % N</code> breaks badly when <strong>N changes</strong>.</li>
+</ul>
+<h2 id="problem-with-traditional-hashing--n">Problem with traditional hashing (<code>% N</code>)</h2>
+<ul>
+<li>With <code>hash(key) % N</code>, changing server count remaps <strong>most keys</strong>.</li>
+<li>Effects when adding/removing a server:
+<ul>
+<li><strong>massive reshuffle</strong> of users/keys</li>
+<li><strong>session loss</strong> (if routing used for stickiness)</li>
+<li><strong>cache invalidation</strong> → DB load spikes</li>
+<li>instability/perf drops during scaling or failures</li>
+</ul>
+</li>
+</ul>
+<h2 id="core-idea-hash-ring">Core idea (hash ring)</h2>
+<ul>
+<li>Use a <strong>large, fixed hash space</strong> (conceptually a circle).</li>
+<li>Hash both:
+<ul>
+<li><strong>nodes</strong>: <code>hash(serverId)</code> → position on ring</li>
+<li><strong>keys</strong>: <code>hash(key)</code> → position on ring</li>
+</ul>
+</li>
+<li>Key assignment rule:
+<ul>
+<li>move <strong>clockwise</strong> from key position to the <strong>next node</strong>; assign key there</li>
+<li>wrap around at end of ring</li>
+</ul>
+</li>
+</ul>
+<h2 id="why-it-helps">Why it helps</h2>
+<ul>
+<li>When nodes change, only keys in the affected ring segment move:
+<ul>
+<li>Adding a node steals only keys in the interval between it and its predecessor.</li>
+<li>Removing a node moves only that node’s keys to the next node.</li>
+</ul>
+</li>
+<li>Rule of thumb: if <code>k</code> keys, <code>n</code> nodes → about <strong>k/n keys</strong> move on add/remove (small fraction).</li>
+</ul>
+<h2 id="adding-a-node">Adding a node</h2>
+<ul>
+<li>Place new node on ring.</li>
+<li>Only keys that now map to the new node (the slice it owns) are reassigned.</li>
+<li>Everyone else stays on the same node → minimal disruption.</li>
+</ul>
+<h2 id="removing-a-node">Removing a node</h2>
+<ul>
+<li>Keys owned by the removed node are reassigned to the <strong>next clockwise</strong> node.</li>
+<li>No global reshuffle.</li>
+</ul>
+<h2 id="virtual-nodes-vnodes">Virtual Nodes (VNodes)</h2>
+<ul>
+<li>Problem: with 1 position per server, distribution can be uneven (clustering/hotspots), and removal can overload a neighbor.</li>
+<li>Solution: give each physical server <strong>many positions</strong> on the ring (virtual nodes).</li>
+<li>Benefits:
+<ul>
+<li>smoother, more even load distribution</li>
+<li>when a server fails, its load spreads across <strong>many</strong> other servers (not just one neighbor)</li>
+<li>easier to add capacity gradually by adjusting vnode counts</li>
+</ul>
+</li>
+</ul>
+<h1 id="cap-theorem">CAP Theorem</h1>
+<ul>
+<li><strong>CAP (Brewer, 2000)</strong>: a distributed data store cannot guarantee <strong>all three</strong> simultaneously:
+<ul>
+<li><strong>Consistency ©</strong>: every read sees the <strong>latest write</strong> (or an error).</li>
+<li><strong>Availability (A)</strong>: every request gets a <strong>non-error response</strong>, possibly <strong>stale</strong>.</li>
+<li><strong>Partition Tolerance §</strong>: system continues operating despite <strong>network partitions</strong> (dropped/delayed messages).</li>
+</ul>
+</li>
+</ul>
+<h2 id="key-takeaway">Key takeaway</h2>
+<ul>
+<li>When a <strong>partition happens</strong>, you must choose <strong>C or A</strong> (you can’t have both).</li>
+<li>In real distributed systems, <strong>P is non-negotiable</strong> (partitions happen), so the real choice is usually <strong>CP vs AP</strong>.</li>
+</ul>
+<h2 id="modes">Modes</h2>
+<ul>
+<li><strong>CP</strong> (Consistency + Partition tolerance)
+<ul>
+<li>During partition: may <strong>reject/timeout</strong> some requests to avoid inconsistency.</li>
+<li>Fits: correctness-critical systems (e.g., banking/balances).</li>
+</ul>
+</li>
+<li><strong>AP</strong> (Availability + Partition tolerance)
+<ul>
+<li>During partition: keeps serving, but nodes may return <strong>different/stale</strong> values.</li>
+<li>Fits: uptime-first systems (e.g., shopping cart “always add item”).</li>
+</ul>
+</li>
+<li><strong>CA</strong> (Consistency + Availability)
+<ul>
+<li>Possible only when there are <strong>no partitions</strong> (typically single-node or non-distributed); impractical for real distributed systems.</li>
+</ul>
+</li>
+</ul>
+<h2 id="practical-strategies-how-systems-choose-trade-offs">Practical strategies (how systems choose trade-offs)</h2>
+<ul>
+<li><strong>Eventual consistency</strong>: replicas converge over time (good when freshness isn’t critical; e.g., DNS/CDN-like use cases).</li>
+<li><strong>Strong consistency</strong>: confirmed writes must be visible to subsequent reads (finance/inventory).</li>
+<li><strong>Tunable consistency</strong>: choose consistency per operation (e.g., strong for checkout, weaker for recommendations).</li>
+<li><strong>Quorums</strong>: require votes/acks from a subset of replicas to balance C vs A (common in consensus-style designs).</li>
+</ul>
+<h2 id="beyond-cap-pacelc">Beyond CAP: PACELC</h2>
+<ul>
+<li><strong>If Partition [P]</strong>: trade off <strong>A vs C</strong>.</li>
+<li><strong>Else [E]</strong> (normal operation): trade off <strong>Latency [L] vs Consistency [C]</strong>.</li>
+<li>Meaning: even without partitions, stronger consistency often costs <strong>latency</strong>.</li>
+</ul>
+</div>
+</body>
+
+</html>

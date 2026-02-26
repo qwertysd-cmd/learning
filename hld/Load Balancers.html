@@ -1,0 +1,270 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Load Balancers</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="load-balancers">Load Balancers</h1>
+<ul>
+<li><strong>Load balancer (LB)</strong>: routes incoming traffic across multiple backend servers to avoid overload and improve uptime.</li>
+</ul>
+<h2 id="why-use-one">Why use one</h2>
+<ul>
+<li><strong>Scalability</strong>: add/remove servers behind LB without redesign.</li>
+<li><strong>High availability</strong>: route around failed servers.</li>
+<li><strong>Performance</strong>: avoid hotspots; better utilization.</li>
+<li><strong>Maintainability</strong>: take servers down for deploy/maintenance without full outage.</li>
+</ul>
+<h2 id="types">Types</h2>
+<h3 id="hardware-vs-software">Hardware vs software</h3>
+<ul>
+<li><strong>Hardware</strong>: dedicated appliances (powerful, expensive, less flexible).</li>
+<li><strong>Software</strong>: runs on commodity/cloud (e.g., Nginx, HAProxy, Envoy); cheaper, configurable.</li>
+</ul>
+<h3 id="layer-4-vs-layer-7">Layer 4 vs Layer 7</h3>
+<ul>
+<li><strong>L4 (Transport)</strong>: routes by IP/port (doesn’t inspect HTTP).</li>
+<li><strong>L7 (Application)</strong>: routes by HTTP details (host/path/headers/cookies); supports advanced routing/features.</li>
+</ul>
+<h2 id="how-load-balancing-works">How load balancing works</h2>
+<ol>
+<li><strong>Receive traffic</strong> at LB (public IP/domain).</li>
+<li><strong>Pick backend</strong> via algorithm (examples):
+<ul>
+<li><strong>Round robin</strong></li>
+<li><strong>Weighted round robin</strong></li>
+<li><strong>Least connections</strong></li>
+<li><strong>IP hash</strong> (often for sticky sessions)</li>
+<li><strong>Random</strong></li>
+</ul>
+</li>
+<li><strong>Health checks</strong>
+<ul>
+<li>periodic checks (e.g., <code>GET /health</code>)</li>
+<li>unhealthy nodes removed; re-added when healthy</li>
+</ul>
+</li>
+<li><strong>Forward response</strong>
+<ul>
+<li>LB may pass through or also do things like header changes / TLS termination.</li>
+</ul>
+</li>
+</ol>
+<h2 id="common-lb-features">Common LB features</h2>
+<ul>
+<li><strong>TLS termination</strong>: LB handles HTTPS crypto; backends receive HTTP (reduces backend CPU).</li>
+<li><strong>Sticky sessions</strong>: same client → same server (useful for stateful apps; prefer stateless + external session store when possible).</li>
+<li><strong>Autoscaling integration</strong>: new instances auto-register/deregister.</li>
+<li><strong>Caching/compression</strong> (common in L7/proxy-style LBs).</li>
+<li><strong>Security</strong>: WAF/DDoS protections in modern LBs.</li>
+</ul>
+<h2 id="typical-use-cases">Typical use cases</h2>
+<ul>
+<li>Traffic spikes (e-commerce sales)</li>
+<li>High-concurrency streaming/live events</li>
+<li>Front door for microservices / API gateway-style routing</li>
+</ul>
+<h1 id="load-balancing-algorithms">Load Balancing Algorithms</h1>
+<ul>
+<li>Goal: distribute requests so no server is overloaded; improve <strong>performance + availability</strong>.</li>
+<li>Pick based on: server <strong>homogeneity</strong>, request <strong>duration</strong>, need for <strong>stickiness</strong>, and whether you can measure load/latency.</li>
+</ul>
+<h2 id="round-robin">Round Robin</h2>
+<ul>
+<li><strong>How</strong>: cycle through servers in order.</li>
+<li><strong>Use when</strong>: servers are similar; requests roughly similar cost.</li>
+<li><strong>Pros</strong>: simplest; fairly even distribution.</li>
+<li><strong>Cons</strong>: ignores current load/slow servers.</li>
+</ul>
+<h2 id="weighted-round-robin">Weighted Round Robin</h2>
+<ul>
+<li><strong>How</strong>: like round robin, but servers get traffic proportional to <strong>weight</strong> (capacity).</li>
+<li><strong>Use when</strong>: servers have different CPU/RAM/capacity.</li>
+<li><strong>Pros</strong>: matches distribution to capacity.</li>
+<li><strong>Cons</strong>: still ignores real-time load/latency.</li>
+</ul>
+<h2 id="least-connections">Least Connections</h2>
+<ul>
+<li><strong>How</strong>: send to server with fewest <strong>active connections</strong>.</li>
+<li><strong>Use when</strong>: request times vary; want dynamic balancing.</li>
+<li><strong>Pros</strong>: adapts to uneven workloads; avoids piling onto busy nodes.</li>
+<li><strong>Cons</strong>: needs connection tracking; may be wrong if servers differ in power or “connections” don’t reflect work.</li>
+</ul>
+<h2 id="least-response-time">Least Response Time</h2>
+<ul>
+<li><strong>How</strong>: route to server with lowest observed <strong>response latency</strong>.</li>
+<li><strong>Use when</strong>: servers vary in performance or degrade under load.</li>
+<li><strong>Pros</strong>: optimizes user-perceived latency; adapts as servers slow down.</li>
+<li><strong>Cons</strong>: measuring accurately is hard; latency can be noisy and not reflect future performance.</li>
+</ul>
+<h2 id="ip-hash">IP Hash</h2>
+<ul>
+<li><strong>How</strong>: hash(client IP) → pick server (sticky routing).</li>
+<li><strong>Use when</strong>: need <strong>session persistence</strong> (stateful apps).</li>
+<li><strong>Pros</strong>: simple stickiness without server-side session store.</li>
+<li><strong>Cons</strong>: can be uneven (hot IPs); if servers change/fail, mapping shifts; less flexible.</li>
+</ul>
+<h2 id="quick-choose">Quick choose</h2>
+<ul>
+<li>Homogeneous + simple → <strong>Round Robin</strong></li>
+<li>Different-capacity servers → <strong>Weighted RR</strong></li>
+<li>Long/variable-lived connections → <strong>Least Connections</strong></li>
+<li>Latency-sensitive + varying performance → <strong>Least Response Time</strong></li>
+<li>Must keep same client on same server → <strong>IP Hash</strong> (or better: make app stateless)</li>
+</ul>
+<h1 id="dns-load-balancing">DNS Load Balancing</h1>
+<ul>
+<li><strong>DNS load balancing</strong>: route traffic by returning <strong>different IPs</strong> for the same domain during <strong>DNS resolution</strong> (before TCP/HTTP).</li>
+<li>Used for <strong>global distribution</strong>: one hostname → multiple regions/data centers.</li>
+</ul>
+<h2 id="how-it-works">How it works</h2>
+<ul>
+<li>Domain publishes multiple endpoints (usually <strong>A/AAAA</strong> records).</li>
+<li>DNS answers are selected by a policy (round robin / geo / weighted / failover).</li>
+<li>Resolvers/clients <strong>cache</strong> answers for <strong>TTL</strong>, so routing changes are not instantly universal.</li>
+</ul>
+<h2 id="strategies-common">Strategies (common)</h2>
+<ul>
+<li><strong>Round-robin DNS</strong>: rotate IPs.</li>
+<li><strong>Weighted DNS</strong>: split traffic by capacity (e.g., 80/20).</li>
+<li><strong>Geo / latency-based</strong>: return nearest/lowest-latency region.</li>
+<li><strong>Failover</strong>: prefer primary; switch to secondary when health checks fail.</li>
+</ul>
+<h2 id="architectures-typical-patterns">Architectures (typical patterns)</h2>
+<ul>
+<li><strong>Global DNS → Regional load balancers → App servers</strong>
+<ul>
+<li>DNS chooses <strong>region</strong>; regional LB chooses <strong>instance</strong> (best practice).</li>
+</ul>
+</li>
+<li><strong>Active–Active multi-region</strong>
+<ul>
+<li>multiple regions serve traffic; DNS steers users to nearest healthy region.</li>
+</ul>
+</li>
+<li><strong>Active–Passive disaster recovery</strong>
+<ul>
+<li>primary region serves; DNS flips to standby on outage (RTO depends on TTL).</li>
+</ul>
+</li>
+<li><strong>Hybrid (canary/migration)</strong>
+<ul>
+<li>weighted DNS gradually shifts traffic to a new region/version.</li>
+</ul>
+</li>
+</ul>
+<h2 id="implementation-with-cloud-providers-what-you-actually-configure">Implementation with cloud providers (what you actually configure)</h2>
+<ul>
+<li>Use managed DNS with routing policies + health checks:
+<ul>
+<li><strong>AWS Route 53</strong>: weighted / latency / geolocation / failover routing + health checks.</li>
+<li><strong>Cloudflare DNS</strong> / <strong>Cloudflare Load Balancing</strong>: geo/latency steering + health checks (often paired with their edge).</li>
+<li><strong>GCP Cloud DNS</strong> (often paired with global LB/traffic management) and <strong>Azure DNS/Traffic Manager</strong> (routing + health probes).</li>
+</ul>
+</li>
+<li>Typical setup steps:
+<ol>
+<li>Create <code>A/AAAA</code> records (or aliases) for each <strong>region endpoint</strong>.</li>
+<li>Pick routing policy (weighted/latency/geo/failover).</li>
+<li>Attach <strong>health checks</strong> so unhealthy endpoints stop being returned.</li>
+<li>Set <strong>TTL</strong> based on how fast you want routing changes (lower TTL = faster changes, more DNS query load).</li>
+</ol>
+</li>
+</ul>
+<h2 id="benefits">Benefits</h2>
+<ul>
+<li>Easy <strong>global routing</strong> without forcing a single central LB.</li>
+<li>Helps reduce latency by steering users to closer regions.</li>
+<li>Enables multi-region resilience (especially when combined with regional LBs).</li>
+</ul>
+<h2 id="limitations--gotchas">Limitations / gotchas</h2>
+<ul>
+<li><strong>TTL caching</strong>: failover/traffic shifts can take time to fully apply.</li>
+<li>Not per-request balancing; decisions happen per DNS resolution.</li>
+<li>Resolver/client behavior varies (some may not respect low TTL perfectly).</li>
+<li>Health checks are periodic, not instantaneous.</li>
+</ul>
+<h2 id="when-to-use">When to use</h2>
+<ul>
+<li>Global apps needing <strong>region selection</strong>, <strong>multi-region HA</strong>, or <strong>DR</strong>.</li>
+<li>Best paired with <strong>regional L4/L7 load balancers</strong> for fine-grained balancing inside each region.</li>
+</ul>
+<h1 id="anycast-routing">Anycast Routing</h1>
+<ul>
+<li><strong>Anycast</strong>: the <strong>same IP address</strong> is announced from <strong>multiple locations</strong>; routers send traffic to the <strong>topologically nearest</strong> instance.</li>
+<li>Example: <strong>1.1.1.1</strong> (Cloudflare DNS) routes you to the closest of many global data centers.</li>
+<li>Key difference vs DNS LB: <strong>network routing</strong> chooses the destination (not DNS/app).</li>
+</ul>
+<h2 id="ip-addressing-models-quick">IP addressing models (quick)</h2>
+<ul>
+<li><strong>Unicast (1→1)</strong>: one IP = one host (normal web traffic).</li>
+<li><strong>Broadcast (1→all on segment)</strong>: local network only (ARP/DHCP discovery).</li>
+<li><strong>Multicast (1→many subscribers)</strong>: receivers join a group (streaming/distribution).</li>
+<li><strong>Anycast (1→nearest of many)</strong>: routers pick nearest instance (DNS/CDN/DDoS).</li>
+</ul>
+<h2 id="how-anycast-works-conceptual">How anycast works (conceptual)</h2>
+<ul>
+<li>Multiple sites advertise the <strong>same IP prefix</strong> via routing (typically <strong>BGP</strong>).</li>
+<li>Internet routing picks a “best” path using routing metrics/policy → your packets reach the <strong>nearest (topologically)</strong> site.</li>
+<li>If a site fails or stops advertising, routes shift to another site (often fast, but not instant).</li>
+</ul>
+<h2 id="benefits-1">Benefits</h2>
+<ul>
+<li><strong>Lower latency</strong>: users hit a nearby edge site.</li>
+<li><strong>High availability</strong>: traffic can shift when a POP/DC goes down.</li>
+<li><strong>DDoS absorption</strong>: attack traffic spreads across many sites (“dilution”) + handled at edge.</li>
+<li><strong>Simple client configuration</strong>: one global IP instead of many region IPs.</li>
+</ul>
+<h2 id="common-use-cases">Common use cases</h2>
+<ul>
+<li><strong>DNS</strong> (root servers, public resolvers like 1.1.1.1)</li>
+<li><strong>CDNs</strong> (edge delivery)</li>
+<li><strong>DDoS protection / WAF</strong> (edge scrubbing before origin)</li>
+<li>Global “front door” services where nearest-edge is ideal</li>
+</ul>
+<h2 id="architectures-typical">Architectures (typical)</h2>
+<ul>
+<li><strong>Anycast edge → origin</strong>
+<ul>
+<li>Clients connect to anycast IP → nearest edge POP → edge forwards to origin (often over private backbone).</li>
+</ul>
+</li>
+<li><strong>Anycast + regional load balancing</strong>
+<ul>
+<li>Anycast picks the nearest POP; inside POP, traffic is load-balanced to local servers.</li>
+</ul>
+</li>
+<li>Often paired with <strong>health checks</strong> + route withdrawal so unhealthy POPs stop attracting traffic.</li>
+</ul>
+<h2 id="tcp--anycast-important-caveat">TCP + Anycast (important caveat)</h2>
+<ul>
+<li><strong>TCP is connection-oriented</strong>; if routing changes mid-connection, the flow may break because packets might start reaching a different POP.</li>
+<li>Mitigations used in practice:
+<ul>
+<li>keep routing stable per flow (avoid frequent withdrawals)</li>
+<li>terminate TCP at edge (proxy) and maintain a separate connection to origin</li>
+<li>use shorter-lived connections or protocols designed for mobility (e.g., QUIC helps)</li>
+</ul>
+</li>
+</ul>
+<h2 id="challenges--limitations">Challenges / limitations</h2>
+<ul>
+<li>“Nearest” is <strong>topological</strong>, not always geographic; routing policy can be surprising.</li>
+<li>Failover can cause <strong>route flaps</strong> or uneven load if not tuned.</li>
+<li>Debugging is harder (which POP did the user hit?).</li>
+<li>Not ideal when strict session stickiness to a single region is required.</li>
+</ul>
+<h2 id="when-to-use-1">When to use</h2>
+<ul>
+<li>You want a <strong>single global entry point</strong> with <strong>lowest latency</strong> and <strong>edge resilience</strong> (DNS/CDN/security).</li>
+<li>Prefer DNS-based or explicit routing when you need <strong>deterministic region selection</strong> or strict stickiness.</li>
+</ul>
+</div>
+</body>
+
+</html>

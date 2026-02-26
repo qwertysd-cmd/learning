@@ -1,0 +1,926 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>APIs</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="what-is-an-api">What is an API?</h1>
+<ul>
+<li><strong>API (Application Programming Interface)</strong>: a defined way for software to interact.</li>
+<li>At its core: <strong>given input → produces predictable output</strong> (a contract).</li>
+<li>Purpose: systems can interact <strong>without</strong> direct access to each other’s <strong>code or database</strong>.</li>
+</ul>
+<h2 id="request–response-model-typical-web-apis">Request–response model (typical web APIs)</h2>
+<ul>
+<li><strong>Client</strong> (web/mobile app/service) sends a request to an <strong>API server</strong>.</li>
+<li>API server processes it (business logic + DB/other services) and returns a <strong>structured response</strong> (often JSON/XML).</li>
+</ul>
+<h2 id="inputs-why-format-matters">Inputs (why format matters)</h2>
+<ul>
+<li>APIs accept <strong>specific inputs</strong> (type + required fields + format).
+<ul>
+<li>Wrong input ⇒ error.</li>
+<li>Some inputs require strict format (e.g., <code>"USD_TO_EUR"</code> not <code>"usd to euro"</code>).</li>
+</ul>
+</li>
+<li>APIs usually <strong>validate</strong> inputs for <strong>correctness + security</strong>.</li>
+</ul>
+<h2 id="outputs-predictable--structured">Outputs (predictable + structured)</h2>
+<ul>
+<li>Successful responses are consistent in shape.</li>
+<li>Failures return <strong>error responses</strong> with a message + code.</li>
+</ul>
+<pre class=" language-json"><code class="prism  language-json"><span class="token punctuation">{</span> <span class="token string">"latitude"</span><span class="token punctuation">:</span> <span class="token number">40.6892</span><span class="token punctuation">,</span> <span class="token string">"longitude"</span><span class="token punctuation">:</span> <span class="token operator">-</span><span class="token number">74.0445</span> <span class="token punctuation">}</span>
+</code></pre>
+<pre class=" language-json"><code class="prism  language-json"><span class="token punctuation">{</span> <span class="token string">"error"</span><span class="token punctuation">:</span> <span class="token string">"Invalid address format"</span><span class="token punctuation">,</span> <span class="token string">"code"</span><span class="token punctuation">:</span> <span class="token number">400</span> <span class="token punctuation">}</span>
+</code></pre>
+<h2 id="how-apis-power-modern-applications">How APIs power modern applications</h2>
+<ul>
+<li>Most apps are <strong>frontend + backend</strong>:
+<ul>
+<li><strong>Backend</strong> = APIs that handle data processing, business rules, and service/DB communication.</li>
+<li><strong>Frontend</strong> = UI that calls APIs and displays results (so users don’t interact via code).</li>
+</ul>
+</li>
+<li>Example (ride-hailing): APIs for nearby drivers, pricing/routes, payments, tracking, matching.</li>
+</ul>
+<h2 id="types-of-apis">Types of APIs</h2>
+<ol>
+<li><strong>Public/Open APIs</strong>
+<ul>
+<li>Accessible to external developers (often with keys/quotas).</li>
+<li>Example: YouTube Data API enabling search/feed-like features outside YouTube app.</li>
+</ul>
+</li>
+<li><strong>Internal/Private APIs</strong>
+<ul>
+<li>Used within an org for service-to-service communication (order, inventory, payment, logistics).</li>
+<li>Benefit: modularization + reuse + easier scaling of parts independently.</li>
+</ul>
+</li>
+<li><strong>Code/Library (Programming) APIs</strong>
+<ul>
+<li>Functions/methods exposed by languages/frameworks/libraries.</li>
+<li>Example: Python list methods (<code>sort</code>, <code>append</code>, <code>pop</code>); ML libraries like TensorFlow abstract complexity.</li>
+</ul>
+</li>
+</ol>
+<h2 id="api-communication-methods-stylesprotocols">API communication methods (styles/protocols)</h2>
+<ul>
+<li><strong>REST</strong>
+<ul>
+<li>Stateless, resource-based, uses HTTP verbs (GET/POST/PUT/DELETE).</li>
+<li>Example: <code>GET /books</code> returns JSON list.</li>
+</ul>
+</li>
+<li><strong>SOAP</strong>
+<ul>
+<li>XML messaging + WSDL contract; common in enterprise domains (banking/healthcare).</li>
+</ul>
+</li>
+<li><strong>GraphQL</strong>
+<ul>
+<li>Single endpoint; client requests <strong>exact fields</strong> needed; reduces multiple REST calls for related data.</li>
+</ul>
+</li>
+<li><strong>gRPC</strong>
+<ul>
+<li>High-performance RPC using <strong>Protocol Buffers</strong> (binary, smaller/faster than JSON).</li>
+<li>Supports <strong>bidirectional streaming</strong>.</li>
+</ul>
+</li>
+</ul>
+<h2 id="how-to-use-an-api-workflow">How to use an API (workflow)</h2>
+<ol>
+<li><strong>Find</strong> an API (directories like RapidAPI/Postman network/GitHub lists or official docs).</li>
+<li><strong>Read docs</strong>: endpoints, parameters, auth, response schema, limits.</li>
+<li><strong>Get access</strong>:
+<ul>
+<li>API key, OAuth2, JWT, Basic auth, etc.</li>
+</ul>
+</li>
+<li><strong>Test</strong> quickly:
+<ul>
+<li>Postman (send request, inspect JSON)</li>
+<li><code>curl</code> from terminal</li>
+</ul>
+</li>
+<li><strong>Integrate in code</strong>:
+<ul>
+<li>send request, parse response, handle status codes.</li>
+</ul>
+</li>
+<li><strong>Handle errors &amp; rate limits</strong>
+<ul>
+<li>invalid input (400), auth problems (401), not found (404), etc.</li>
+</ul>
+</li>
+<li><strong>Use the response</strong> in your application
+<ul>
+<li>display in UI, store, trigger workflows (e.g., build a weather dashboard).</li>
+</ul>
+</li>
+</ol>
+<h1 id="data-formats-apis--messaging--storage">Data Formats (APIs / Messaging / Storage)</h1>
+<ul>
+<li>A <strong>data format</strong> is the agreed structure for exchanging/storing data (APIs, Kafka events, config files).</li>
+<li>Choice impacts: <strong>performance</strong>, <strong>bandwidth</strong>, <strong>schema evolution</strong>, and <strong>debuggability</strong>.</li>
+<li>Defaulting to JSON is common, but not always optimal.</li>
+</ul>
+<h2 id="why-data-formats-matter">Why data formats matter</h2>
+<ul>
+<li><strong>Speed</strong> (encode/decode cost)</li>
+<li><strong>Payload size</strong> (bandwidth + latency)</li>
+<li><strong>Interoperability</strong> (cross-language support)</li>
+<li><strong>Evolvability</strong> (schema changes without breaking clients)</li>
+<li><strong>Operational debugging</strong> (human-readable vs opaque binary)</li>
+</ul>
+<h2 id="text-vs-binary-core-trade-off">Text vs Binary (core trade-off)</h2>
+<ul>
+<li><strong>Text formats</strong> (JSON, XML)
+<ul>
+<li>Pros: human-readable, easy to debug, wide support</li>
+<li>Cons: larger payloads, slower parsing, weaker typing</li>
+</ul>
+</li>
+<li><strong>Binary formats</strong> (Protobuf, Avro, MessagePack, Thrift)
+<ul>
+<li>Pros: smaller + faster, stronger typing, good for high throughput</li>
+<li>Cons: harder to inspect manually, often need schemas/tooling</li>
+</ul>
+</li>
+</ul>
+<h2 id="common-formats-when-to-pick">Common formats (when to pick)</h2>
+<ul>
+<li><strong>JSON</strong>
+<ul>
+<li>Best for: public/web APIs, readability, fast iteration</li>
+<li>Tradeoff: larger payloads; weak typing; schema discipline is external</li>
+</ul>
+</li>
+<li><strong>XML</strong>
+<ul>
+<li>Best for: legacy/enterprise integrations (SOAP), strict structured documents</li>
+<li>Tradeoff: verbose; heavier processing</li>
+</ul>
+</li>
+<li><strong>Protocol Buffers (Protobuf)</strong>
+<ul>
+<li>Best for: internal services (gRPC), low-latency/high-throughput communication</li>
+<li>Tradeoff: needs <code>.proto</code> schema; binary debugging requires tools</li>
+</ul>
+</li>
+<li><strong>Apache Avro</strong>
+<ul>
+<li>Best for: big data pipelines + Kafka, schema stored with data, strong schema evolution support</li>
+</ul>
+</li>
+<li><strong>MessagePack</strong>
+<ul>
+<li>Best for: “JSON-like but smaller/faster” payloads with minimal change in mental model</li>
+</ul>
+</li>
+<li><strong>Apache Thrift</strong>
+<ul>
+<li>Best for: RPC + schema-defined services in multi-language environments</li>
+</ul>
+</li>
+</ul>
+<h2 id="schema-evolution-the-hidden-complexity">Schema evolution (the hidden complexity)</h2>
+<ul>
+<li>Real systems change fields over time; you need compatibility rules:
+<ul>
+<li>prefer <strong>additive</strong> changes (add optional fields)</li>
+<li>avoid breaking changes (remove/rename without strategy)</li>
+</ul>
+</li>
+<li>Schema-first formats (Protobuf/Avro/Thrift) generally handle evolution more safely than ad-hoc JSON.</li>
+</ul>
+<h2 id="practical-tips">Practical tips</h2>
+<ul>
+<li>If you need <strong>human debugging + broad compatibility</strong> → start with <strong>JSON</strong>.</li>
+<li>If you need <strong>high throughput / low latency / small payloads</strong> → choose <strong>Protobuf</strong> (RPC) or <strong>Avro</strong> (event streams).</li>
+<li>Always define a versioning/evolution plan (especially for public APIs and event schemas).</li>
+</ul>
+<h1 id="api-architectural-styles">API Architectural Styles</h1>
+<ul>
+<li><strong>API architectural style</strong> = the <em>interaction model</em> between client and server(s): how requests are made, how data is modeled, and how communication happens (sync/async, push/pull, schema-driven, etc.).</li>
+<li>Pick based on: <strong>data complexity</strong>, <strong>latency/performance</strong>, <strong>real-time needs</strong>, <strong>client diversity</strong>, and <strong>evolution/versioning</strong>.</li>
+</ul>
+<hr>
+<h2 id="soap">1) SOAP</h2>
+<ul>
+<li><strong>What it is</strong>: XML-based protocol with strict contracts (via <strong>WSDL</strong>).</li>
+<li><strong>How it works</strong>: client sends structured XML “envelopes”; server responds with XML; often used with enterprise tooling.</li>
+<li><strong>Strengths</strong>: strong contract + standards (enterprise), good for regulated domains.</li>
+<li><strong>Costs</strong>: verbose XML, heavier tooling, slower iteration.</li>
+<li><strong>Use when</strong>: legacy/enterprise integrations (banking/healthcare), strict governance.</li>
+</ul>
+<hr>
+<h2 id="rest">2) REST</h2>
+<ul>
+<li><strong>What it is</strong>: resource-based HTTP APIs (URLs represent resources; verbs represent actions).</li>
+<li><strong>How it works</strong>:
+<ul>
+<li>resources: <code>/users</code>, <code>/orders/123</code></li>
+<li>verbs: <code>GET</code> (read), <code>POST</code> (create), <code>PUT/PATCH</code> (update), <code>DELETE</code> (remove)</li>
+<li>stateless requests; typically JSON.</li>
+</ul>
+</li>
+<li><strong>Strengths</strong>: simple, widely supported, great for public APIs.</li>
+<li><strong>Costs</strong>: multiple endpoints/calls for complex views (over/under-fetching), versioning can get messy.</li>
+<li><strong>Use when</strong>: CRUD-style services, public APIs, standard web/mobile backends.</li>
+</ul>
+<hr>
+<h2 id="graphql">3) GraphQL</h2>
+<ul>
+<li><strong>What it is</strong>: query language + runtime where the client asks for <strong>exact fields</strong>.</li>
+<li><strong>How it works</strong>:
+<ul>
+<li>usually <strong>single endpoint</strong> (e.g., <code>/graphql</code>)</li>
+<li>client sends a query specifying shape of response; server resolves fields.</li>
+</ul>
+</li>
+<li><strong>Strengths</strong>:
+<ul>
+<li>avoids <strong>over/under-fetching</strong></li>
+<li>good when UI needs vary a lot (web + mobile + multiple screens)</li>
+<li>typed schema improves discoverability.</li>
+</ul>
+</li>
+<li><strong>Costs</strong>:
+<ul>
+<li>more complex server (resolvers)</li>
+<li>caching is harder than REST</li>
+<li>risk of expensive queries unless you enforce limits.</li>
+</ul>
+</li>
+<li><strong>Use when</strong>: complex data graphs, many client views, rapid frontend iteration.</li>
+</ul>
+<hr>
+<h2 id="grpc">4) gRPC</h2>
+<ul>
+<li><strong>What it is</strong>: high-performance RPC framework (Google) using <strong>Protocol Buffers</strong>.</li>
+<li><strong>How it works</strong>:
+<ul>
+<li>define service + messages in <code>.proto</code></li>
+<li>generates client/server code</li>
+<li>runs over HTTP/2; supports <strong>streaming</strong> (client, server, bidirectional).</li>
+</ul>
+</li>
+<li><strong>Strengths</strong>: fast + small payloads, strong typing, great for service-to-service calls.</li>
+<li><strong>Costs</strong>: not as browser-friendly as REST; needs tooling; harder manual debugging (binary).</li>
+<li><strong>Use when</strong>: internal microservices, low-latency/high-throughput communication.</li>
+</ul>
+<hr>
+<h2 id="websocket">5) WebSocket</h2>
+<ul>
+<li><strong>What it is</strong>: long-lived <strong>full-duplex</strong> connection (client and server push messages anytime).</li>
+<li><strong>How it works</strong>: starts as HTTP upgrade → persistent socket; messages flow both ways.</li>
+<li><strong>Strengths</strong>: real-time updates (low latency), avoids polling.</li>
+<li><strong>Costs</strong>: connection management at scale (state, fanout, load balancing), harder than stateless HTTP.</li>
+<li><strong>Use when</strong>: chat, live dashboards, multiplayer, collaborative editing.</li>
+</ul>
+<hr>
+<h2 id="webhook">6) Webhook</h2>
+<ul>
+<li><strong>What it is</strong>: server-to-server <strong>event push</strong> via HTTP callbacks.</li>
+<li><strong>How it works</strong>: consumer registers a URL; provider calls it when an event happens (e.g., <code>payment_succeeded</code>).</li>
+<li><strong>Strengths</strong>: decoupled, async, simple integration, avoids polling.</li>
+<li><strong>Costs</strong>: delivery reliability is on you (retries, signatures, idempotency, ordering).</li>
+<li><strong>Use when</strong>: integrations/events (payments, CI, notifications).</li>
+</ul>
+<hr>
+<h2 id="quick-selection-guide">Quick selection guide</h2>
+<ul>
+<li>Simple CRUD + broad compatibility → <strong>REST</strong></li>
+<li>Client needs vary / complex joins across entities → <strong>GraphQL</strong></li>
+<li>Internal low-latency calls + streaming → <strong>gRPC</strong></li>
+<li>Real-time bi-directional UI updates → <strong>WebSocket</strong></li>
+<li>Event notifications between systems → <strong>Webhook</strong></li>
+<li>Legacy enterprise contract-heavy environments → <strong>SOAP</strong></li>
+</ul>
+<h1 id="rest-api-design-best-practices">REST API Design Best Practices</h1>
+<ul>
+<li>REST is common, but bad design causes: confusing endpoints, client hacks, accidental breaking changes, higher maintenance.</li>
+</ul>
+<h2 id="what-is-rest-practical">1) What is REST (practical)</h2>
+<ul>
+<li><strong>Resource-based</strong> (nouns) + <strong>HTTP methods</strong> (verbs).</li>
+<li><strong>Stateless</strong>: each request carries what the server needs (auth + params); server doesn’t rely on per-client memory.</li>
+<li>Typical payload: <strong>JSON</strong> over <strong>HTTPS</strong>.</li>
+</ul>
+<h2 id="resource-naming-conventions">2) Resource naming conventions</h2>
+<ul>
+<li>Use <strong>plural nouns</strong>: <code>/users</code>, <code>/orders</code></li>
+<li>Identify single resource with ID: <code>/users/{userId}</code></li>
+<li>Represent relationships with nesting (don’t over-nest):
+<ul>
+<li><code>/users/{userId}/orders</code> (orders owned by user)</li>
+<li>keep nesting ~1–2 levels max; otherwise use filters (<code>/orders?user_id=...</code>)</li>
+</ul>
+</li>
+<li>Keep naming consistent (case style + field naming).</li>
+<li>Avoid verbs in endpoints:
+<ul>
+<li>✅ <code>POST /orders</code></li>
+<li>❌ <code>/createOrder</code></li>
+</ul>
+</li>
+<li>For actions that don’t map cleanly to CRUD, use action endpoints on a resource:
+<ul>
+<li><code>POST /orders/{id}/cancel</code></li>
+<li><code>POST /users/{id}/reset-password</code> (or a dedicated token flow)</li>
+</ul>
+</li>
+</ul>
+<h2 id="http-methods-correct-semantics">3) HTTP methods (correct semantics)</h2>
+<ul>
+<li><strong>GET</strong>: fetch; <strong>safe + idempotent</strong>.</li>
+<li><strong>POST</strong>: create or trigger processing; not idempotent by default.</li>
+<li><strong>PUT</strong>: replace full resource; <strong>idempotent</strong> (same request → same final state).</li>
+<li><strong>PATCH</strong>: partial update; define behavior clearly (merge vs JSON Patch).</li>
+<li><strong>DELETE</strong>: delete; <strong>idempotent</strong> (repeating doesn’t change further).</li>
+<li><strong>HEAD</strong>: metadata-only checks (useful for caching/exists).</li>
+</ul>
+<h2 id="status-codes-use-as-contracts">4) Status codes (use as contracts)</h2>
+<ul>
+<li><strong>200 OK</strong>: success (read/update) with body</li>
+<li><strong>201 Created</strong>: created (often include <code>Location: /resource/{id}</code>)</li>
+<li><strong>204 No Content</strong>: success without body (common for delete/update)</li>
+<li><strong>400 Bad Request</strong>: validation/format errors</li>
+<li><strong>401 Unauthorized</strong>: missing/invalid auth</li>
+<li><strong>403 Forbidden</strong>: authenticated but not allowed</li>
+<li><strong>404 Not Found</strong>: resource doesn’t exist (or hide existence)</li>
+<li><strong>409 Conflict</strong>: version/constraint conflicts (duplicate, state mismatch)</li>
+<li><strong>422 Unprocessable Entity</strong>: sometimes used for semantic validation (optional style)</li>
+<li><strong>429 Too Many Requests</strong>: rate limit hit</li>
+<li><strong>5xx</strong>: server failures (<code>500</code>, <code>502</code>, <code>503</code>)</li>
+</ul>
+<h2 id="requestresponse-design-make-it-predictable">5) Request/response design (make it predictable)</h2>
+<ul>
+<li>Use consistent JSON shapes and field names (e.g., always <code>snake_case</code> or always <code>camelCase</code>).</li>
+<li>Prefer stable response envelopes for lists:
+<ul>
+<li><code>items: [...]</code>, plus pagination metadata.</li>
+</ul>
+</li>
+<li>Return created resource (or at least its ID) on <code>POST</code>.</li>
+<li>Support <strong>partial responses</strong> only if needed (don’t overcomplicate early).</li>
+<li>Handle <strong>idempotency for retries</strong>:
+<ul>
+<li>for create/payment-like POSTs, accept an <strong>Idempotency-Key</strong> header so retries don’t duplicate actions.</li>
+</ul>
+</li>
+</ul>
+<h2 id="pagination-critical-at-scale">6) Pagination (critical at scale)</h2>
+<ul>
+<li>Never return unbounded lists.</li>
+<li><strong>Offset pagination</strong> (<code>?page=&amp;page_size=</code>):
+<ul>
+<li>simple, but can drift when data changes; deep pages can be slow.</li>
+</ul>
+</li>
+<li><strong>Cursor pagination</strong> (<code>?cursor=&amp;limit=</code>):
+<ul>
+<li>stable for feeds/large datasets; best when ordering by a unique, indexed key.</li>
+</ul>
+</li>
+<li>Return:
+<ul>
+<li><code>next_cursor</code> (cursor)</li>
+<li>or <code>next_page</code> / <code>has_more</code></li>
+<li>optionally <code>total</code> (can be expensive for large datasets)</li>
+</ul>
+</li>
+</ul>
+<h2 id="filtering-sorting-searching">7) Filtering, sorting, searching</h2>
+<ul>
+<li>Filters via query params:
+<ul>
+<li><code>GET /orders?status=SHIPPED&amp;created_after=...</code></li>
+</ul>
+</li>
+<li>Sorting:
+<ul>
+<li><code>?sort=created_at</code> or <code>?sort=-created_at</code></li>
+</ul>
+</li>
+<li>Searching:
+<ul>
+<li><code>?q=...</code> (define which fields it searches; consider separate search endpoint if complex)</li>
+</ul>
+</li>
+<li>Keep params consistent across resources (<code>limit</code>, <code>cursor</code>, <code>sort</code>).</li>
+</ul>
+<h2 id="versioning-avoid-breaking-clients">8) Versioning (avoid breaking clients)</h2>
+<ul>
+<li>Prefer <strong>backward-compatible</strong> changes:
+<ul>
+<li>add optional fields; don’t remove/rename without a plan.</li>
+</ul>
+</li>
+<li>Version only for breaking changes:
+<ul>
+<li>URL versioning: <code>/v1/...</code></li>
+<li>header versioning: <code>Accept: application/vnd.company.v1+json</code></li>
+</ul>
+</li>
+<li>Deprecate with timelines; keep old versions until clients migrate.</li>
+</ul>
+<h2 id="authentication--authorization">9) Authentication &amp; Authorization</h2>
+<ul>
+<li>Always use <strong>HTTPS</strong>.</li>
+<li>Typical options:
+<ul>
+<li><strong>OAuth2</strong> (delegated access)</li>
+<li><strong>JWT</strong> (stateless tokens)</li>
+<li><strong>API keys</strong> (service access; limited)</li>
+</ul>
+</li>
+<li>Separate concerns:
+<ul>
+<li><strong>AuthN</strong>: who are you?</li>
+<li><strong>AuthZ</strong>: what can you do?</li>
+</ul>
+</li>
+</ul>
+<h2 id="error-handling-client-friendly">10) Error handling (client-friendly)</h2>
+<ul>
+<li>Use a consistent error format:
+<ul>
+<li><code>code</code> (stable), <code>message</code> (human), <code>details</code> (field errors)</li>
+</ul>
+</li>
+<li>Include a <strong>request/correlation id</strong> (for support + tracing).</li>
+<li>Avoid leaking internal stack traces.</li>
+</ul>
+<h2 id="rate-limiting">11) Rate limiting</h2>
+<ul>
+<li>Protects availability and fairness.</li>
+<li>Return <strong>429</strong> and expose limits (often via headers like remaining/reset).</li>
+<li>Apply limits per API key/user/IP depending on use case.</li>
+</ul>
+<h1 id="grpc-deep-dive">gRPC (Deep Dive)</h1>
+<ul>
+<li><strong>gRPC</strong>: high-performance <strong>RPC framework</strong> (call remote methods like local ones), optimized for <strong>microservices</strong>.</li>
+<li>Big idea: <strong>contract-first</strong> development → consistent APIs across teams/languages + better performance than typical REST/JSON.</li>
+</ul>
+<h2 id="how-it-fundamentally-works-end-to-end">How it fundamentally works (end-to-end)</h2>
+<ol>
+<li><strong>Define a contract</strong> in a <code>.proto</code> file:
+<ul>
+<li>message schemas (request/response types)</li>
+<li>service methods (RPC signatures)</li>
+</ul>
+</li>
+<li><strong>Generate code</strong>:
+<ul>
+<li><strong>client stub</strong>: exposes methods (e.g., <code>UserService.GetUser(...)</code>)</li>
+<li><strong>server skeleton</strong>: you implement those methods</li>
+</ul>
+</li>
+<li><strong>Runtime call flow</strong>
+<ul>
+<li>client calls stub method → stub serializes request to <strong>Protobuf binary</strong></li>
+<li>request is sent over a <strong>long-lived HTTP/2 connection</strong></li>
+<li>server gRPC runtime deserializes → invokes your handler → serializes response → sends back</li>
+</ul>
+</li>
+<li><strong>Metadata + control</strong>
+<ul>
+<li>deadlines/timeouts, auth tokens, tracing IDs travel as <strong>metadata</strong></li>
+<li>standardized status codes returned on failure</li>
+</ul>
+</li>
+</ol>
+<h2 id="why-it’s-fast-the-core-mechanics">Why it’s fast (the core mechanics)</h2>
+<ul>
+<li><strong>Protobuf</strong>: compact binary encoding → less bandwidth + faster parsing than JSON.</li>
+<li><strong>HTTP/2</strong>:
+<ul>
+<li><strong>multiplexing</strong>: many concurrent RPCs over one connection (no “1 request blocks the connection” pattern)</li>
+<li>efficient framing + header compression</li>
+<li>built-in support for streaming over persistent connections</li>
+</ul>
+</li>
+</ul>
+<h2 id="protocol-buffers-protobuf">Protocol Buffers (Protobuf)</h2>
+<ul>
+<li>Schema-driven messages with explicit types.</li>
+<li>Supports safe evolution (add fields with new tags; don’t reuse tags).</li>
+<li>Great for internal APIs where you control both ends.</li>
+</ul>
+<h2 id="communication-patterns-first-class">Communication patterns (first-class)</h2>
+<ul>
+<li><strong>Unary</strong>: 1 request → 1 response (most common)</li>
+<li><strong>Server streaming</strong>: 1 request → many responses (live updates, pagination-as-stream)</li>
+<li><strong>Client streaming</strong>: many requests → 1 response (batch ingest/upload)</li>
+<li><strong>Bidirectional streaming</strong>: both stream simultaneously (chat, realtime control planes)</li>
+</ul>
+<h2 id="error-model-consistent">Error model (consistent)</h2>
+<ul>
+<li>Returns <strong>gRPC status codes</strong> (e.g., <code>INVALID_ARGUMENT</code>, <code>NOT_FOUND</code>, <code>UNAVAILABLE</code>) plus optional details.</li>
+<li>Critical feature: <strong>deadlines</strong> (timeouts) are built-in and should be used to avoid resource leaks and cascades.</li>
+</ul>
+<h2 id="interceptors-middleware">Interceptors (middleware)</h2>
+<ul>
+<li>Hooks around calls for cross-cutting concerns:
+<ul>
+<li>auth, logging, metrics, tracing</li>
+<li>request IDs, validation</li>
+<li>retries/backoff (careful: only safe with idempotent ops)</li>
+</ul>
+</li>
+</ul>
+<h2 id="load-balancing-how-requests-find-instances">Load balancing (how requests find instances)</h2>
+<ul>
+<li>Common patterns:
+<ul>
+<li><strong>client-side LB</strong>: client uses service discovery (DNS/registry) and chooses a backend</li>
+<li><strong>proxy/LB</strong>: Envoy / managed LBs terminate gRPC and route to upstreams</li>
+</ul>
+</li>
+<li>Because connections are long-lived, balancing is often at <strong>connection</strong> granularity, not per-request.</li>
+</ul>
+<h2 id="security">Security</h2>
+<ul>
+<li>Usually <strong>TLS</strong>; in service-to-service, commonly <strong>mTLS</strong> for mutual authentication + encryption.</li>
+<li>Auth context often sent as metadata (e.g., tokens), plus cert identity in mTLS setups.</li>
+</ul>
+<h2 id="grpc-vs-rest-when-to-use">gRPC vs REST (when to use)</h2>
+<ul>
+<li><strong>gRPC</strong>: internal microservices, low latency/high throughput, strict contracts, streaming.</li>
+<li><strong>REST</strong>: public APIs, browser friendliness, easy manual debugging, caching semantics.</li>
+<li>Common approach: REST at the edge → gRPC inside.</li>
+</ul>
+<h1 id="idempotency">Idempotency</h1>
+<ul>
+<li><strong>Idempotent operation</strong>: executing the <em>same operation</em> multiple times produces the <strong>same final state</strong> as executing it once.
+<ul>
+<li>Example (idempotent): <code>user.status = "active"</code></li>
+<li>Not idempotent: <code>user.login_count += 1</code></li>
+</ul>
+</li>
+<li>Used as a <strong>safety net for retries</strong> in distributed systems (timeouts/errors → client retries).</li>
+</ul>
+<h2 id="why-it-matters">Why it matters</h2>
+<ul>
+<li>Networks are unreliable; clients retry on timeouts.</li>
+<li>Without idempotency, retries can cause <strong>double charges / duplicate orders / repeated side effects</strong>.</li>
+</ul>
+<h2 id="strategies-to-implement-idempotency">Strategies to implement idempotency</h2>
+<h3 id="idempotency-keys-unique-request-identifiers">1) Idempotency keys (unique request identifiers)</h3>
+<ul>
+<li>Client sends a unique <strong>request-id / idempotency-key</strong> per logical operation.</li>
+<li>Server stores key + result; if key repeats → <strong>return stored result / ignore duplicate</strong>.</li>
+<li>Common for payments, order creation, “charge” endpoints.</li>
+</ul>
+<h3 id="database-constraints--upsert">2) Database constraints / UPSERT</h3>
+<ul>
+<li>Make writes inherently safe using:
+<ul>
+<li><strong>unique constraints</strong> (prevent duplicates)</li>
+<li><strong>upsert</strong> (insert-or-update) to converge to one consistent row/state.</li>
+</ul>
+</li>
+</ul>
+<h3 id="messaging-systems-deduplication">3) Messaging systems deduplication</h3>
+<ul>
+<li>Track processed <strong>message IDs</strong>.</li>
+<li>If a message is redelivered, detect duplicate and skip processing.</li>
+</ul>
+<h3 id="http-method-semantics">4) HTTP method semantics</h3>
+<ul>
+<li>Typically <strong>idempotent</strong>: <strong>GET</strong>, <strong>PUT</strong>, <strong>DELETE</strong><br>
+(repeating should not change final state after first success)</li>
+<li>Typically <strong>not idempotent</strong>: <strong>POST</strong> (each call may create a new resource)</li>
+</ul>
+<h2 id="challenges--considerations">Challenges / considerations</h2>
+<ul>
+<li><strong>Overhead</strong>: storing/checking keys adds latency/storage.</li>
+<li><strong>State management</strong>: needs a store for processed keys/results (harder in “stateless” designs).</li>
+<li><strong>Distributed coordination</strong>: cross-node guarantees may need careful design (locks/consensus) if multiple workers can process the same key.</li>
+<li><strong>Time window</strong>: how long to keep keys/results (TTL vs forever).</li>
+<li><strong>Not all operations are naturally idempotent</strong> → need constraints/upserts or redesign.</li>
+</ul>
+<h2 id="best-practices">Best practices</h2>
+<ul>
+<li>Require idempotency keys for <strong>side-effecting, retry-prone</strong> endpoints (payments/orders).</li>
+<li>Prefer <strong>idempotent HTTP methods</strong> where possible; design POST to be idempotent when needed (key + dedupe).</li>
+<li>Use <strong>retries with exponential backoff</strong> to avoid retry storms.</li>
+<li>Document which endpoints are idempotent and how keys behave (scope, TTL, response on duplicates).</li>
+<li>Test edge cases (timeouts after commit, duplicate concurrent requests).</li>
+<li>Use <strong>locks / optimistic concurrency / versioning</strong> when concurrent updates can race.</li>
+</ul>
+<h1 id="api-gateway">API Gateway</h1>
+<ul>
+<li><strong>API Gateway</strong>: a central server between <strong>clients</strong> (web/mobile) and <strong>backend services</strong> (microservices).</li>
+<li>Clients talk to <strong>one endpoint</strong>; gateway enforces policies + routes to the right service(s).</li>
+</ul>
+<h2 id="why-you-need-it">Why you need it</h2>
+<ul>
+<li>Microservices split a product into many services (e.g., <strong>users</strong>, <strong>payments</strong>, <strong>inventory</strong>).</li>
+<li>Without a gateway:
+<ul>
+<li>clients must know addresses/APIs of many services</li>
+<li>every service re-implements cross-cutting concerns (auth, rate limits, logging)</li>
+</ul>
+</li>
+<li>With a gateway:
+<ul>
+<li><strong>single entry point</strong> for clients</li>
+<li>centralized enforcement and consistent behavior across services</li>
+</ul>
+</li>
+</ul>
+<h2 id="core-features-what-it-commonly-centralizes">Core features (what it commonly centralizes)</h2>
+<ol>
+<li>
+<p><strong>Authentication &amp; Authorization</strong></p>
+<ul>
+<li>AuthN: verify identity via <strong>JWT/OAuth/API keys/certificates</strong></li>
+<li>AuthZ: check permissions/roles per route/resource</li>
+<li>Benefit: consistent access control; less duplication across services</li>
+</ul>
+</li>
+<li>
+<p><strong>Rate limiting</strong></p>
+<ul>
+<li>Limit requests per user/key/IP per time window (protects from abuse/DoS)</li>
+<li>Exceeding limit → <strong>429 Too Many Requests</strong></li>
+<li>Often implemented via counters in a fast store (e.g., Redis)</li>
+</ul>
+</li>
+<li>
+<p><strong>Load balancing</strong></p>
+<ul>
+<li>Spread traffic across service instances</li>
+<li>Avoid down/overloaded nodes; use algorithms (round-robin / least-connections / weighted)</li>
+</ul>
+</li>
+<li>
+<p><strong>Caching</strong></p>
+<ul>
+<li>Cache frequently requested responses (e.g., product catalog, metadata)</li>
+<li>Reduces latency and backend load; TTL to control staleness</li>
+</ul>
+</li>
+<li>
+<p><strong>Request/Response transformation</strong></p>
+<ul>
+<li>Normalize client requests into what a service expects</li>
+<li>Convert formats (XML ↔ JSON), rename fields, add headers</li>
+<li>Can do “adapter” work (e.g., address → GPS coordinates)</li>
+</ul>
+</li>
+<li>
+<p><strong>Service discovery</strong></p>
+<ul>
+<li>Finds <em>currently healthy</em> instances as services scale up/down</li>
+<li>Enables routing without hardcoding hostnames/IPs</li>
+</ul>
+</li>
+<li>
+<p><strong>Circuit breaking</strong></p>
+<ul>
+<li>Detect persistent failures (timeouts/5xx/high latency) and stop calling that service temporarily</li>
+<li>Prevents cascading failures + preserves resources</li>
+</ul>
+</li>
+<li>
+<p><strong>Logging &amp; monitoring</strong></p>
+<ul>
+<li>Central view of traffic: request logs + metrics (RPS, latency, error rate)</li>
+<li>Integrates with tools like Prometheus/Grafana/CloudWatch for alerting</li>
+</ul>
+</li>
+</ol>
+<h2 id="how-an-api-gateway-works-step-by-step-flow">How an API Gateway works (step-by-step flow)</h2>
+<ol>
+<li>
+<p><strong>Request reception</strong></p>
+<ul>
+<li>Client sends request to gateway with payload + auth token.</li>
+</ul>
+</li>
+<li>
+<p><strong>Request validation</strong></p>
+<ul>
+<li>Check required headers/params, content-type, basic schema.</li>
+<li>Reject early on bad input (often <strong>400</strong>).</li>
+</ul>
+</li>
+<li>
+<p><strong>Authentication &amp; authorization</strong></p>
+<ul>
+<li>Verify token (JWT/OAuth) and check permissions.</li>
+<li>Fail → <strong>401</strong> (not authenticated) or <strong>403</strong> (not allowed).</li>
+</ul>
+</li>
+<li>
+<p><strong>Rate limiting</strong></p>
+<ul>
+<li>Check recent request count for the client.</li>
+<li>Fail → <strong>429</strong> until window resets.</li>
+</ul>
+</li>
+<li>
+<p><strong>Transformation (optional)</strong></p>
+<ul>
+<li>Enrich/convert request to match downstream service contract.</li>
+</ul>
+</li>
+<li>
+<p><strong>Routing + orchestration</strong></p>
+<ul>
+<li>Decide which service(s) must be called (order + inventory + payment + delivery).</li>
+<li>Use discovery + LB to pick healthy instances.</li>
+</ul>
+</li>
+<li>
+<p><strong>Response handling</strong></p>
+<ul>
+<li>Collect responses, transform to client-friendly shape.</li>
+<li>Optionally cache if safe and beneficial.</li>
+</ul>
+</li>
+<li>
+<p><strong>Logging/metrics/tracing</strong></p>
+<ul>
+<li>Record request path, latency, status, userId, correlation ID for debugging.</li>
+</ul>
+</li>
+</ol>
+<h2 id="notes--trade-offs">Notes / trade-offs</h2>
+<ul>
+<li>Gateway simplifies clients but becomes critical infra: run <strong>redundant</strong> instances + health checks.</li>
+<li>Keep gateway focused on <strong>policy, routing, transformation</strong>; core business logic should live in services.</li>
+</ul>
+<h1 id="rate-limiting-1">Rate Limiting</h1>
+<ul>
+<li><strong>Rate limiting</strong>: protect services from being overwhelmed by too many requests from one client/user.</li>
+<li>On exceed: typically return <strong>429 Too Many Requests</strong> (and ideally send limit headers so clients can back off).</li>
+</ul>
+<hr>
+<h2 id="token-bucket">1) Token Bucket</h2>
+<p><strong>How it works</strong></p>
+<ul>
+<li>Keep a <strong>bucket of tokens</strong> with:
+<ul>
+<li><strong>capacity</strong> (max tokens stored)</li>
+<li><strong>fill rate</strong> (tokens added per second)</li>
+</ul>
+</li>
+<li>On each request:
+<ol>
+<li><strong>Refill</strong> tokens based on time elapsed since last refill (but never exceed capacity).</li>
+<li>If bucket has <strong>≥ required tokens</strong> → <strong>allow</strong> and <strong>consume</strong> tokens.</li>
+<li>Else → <strong>deny/drop</strong>.</li>
+</ol>
+</li>
+</ul>
+<p><strong>Pros</strong></p>
+<ul>
+<li>Simple; widely used.</li>
+<li>Allows <strong>bursts</strong> up to bucket capacity (good for short spikes).</li>
+</ul>
+<p><strong>Cons</strong></p>
+<ul>
+<li>Per-user buckets can be memory-heavy at large scale.</li>
+<li>Not perfectly “smooth” (bursts are allowed).</li>
+</ul>
+<hr>
+<h2 id="leaky-bucket">2) Leaky Bucket</h2>
+<p><strong>How it works</strong></p>
+<ul>
+<li>Think of a <strong>queue/bucket</strong> with:
+<ul>
+<li><strong>capacity</strong> (max queued requests)</li>
+<li><strong>leak rate</strong> (requests processed per second)</li>
+</ul>
+</li>
+<li>On each request:
+<ol>
+<li><strong>Leak</strong> (remove) as many queued requests as time elapsed allows:<br>
+<code>leaked = elapsed_time * leak_rate</code></li>
+<li>If queue size <strong>&lt; capacity</strong> → enqueue request → <strong>allow</strong>.</li>
+<li>Else → queue full → <strong>deny/drop</strong>.</li>
+</ol>
+</li>
+</ul>
+<p><strong>Pros</strong></p>
+<ul>
+<li>Produces a <strong>steady output rate</strong> (smooths bursty traffic).</li>
+<li>Predictable processing rate.</li>
+</ul>
+<p><strong>Cons</strong></p>
+<ul>
+<li>Bursts are not handled well: excess gets dropped immediately.</li>
+<li>More moving parts than token bucket.</li>
+</ul>
+<hr>
+<h2 id="fixed-window-counter">3) Fixed Window Counter</h2>
+<p><strong>How it works</strong></p>
+<ul>
+<li>Divide time into fixed windows (e.g., <strong>60 seconds</strong>).</li>
+<li>Maintain a counter for the <strong>current window</strong>.</li>
+<li>On each request:
+<ol>
+<li>If current time has moved past the window start + window size → <strong>start new window</strong> and <strong>reset counter</strong>.</li>
+<li>If counter <strong>&lt; limit</strong> → increment and <strong>allow</strong>.</li>
+<li>Else → <strong>deny</strong> until next window.</li>
+</ol>
+</li>
+</ul>
+<p><strong>Pros</strong></p>
+<ul>
+<li>Easiest to implement and reason about.</li>
+</ul>
+<p><strong>Cons</strong></p>
+<ul>
+<li><strong>Boundary burst problem</strong>: clients can send near the end of one window and start of the next, effectively allowing ~<strong>2×</strong> the limit in a short period.</li>
+</ul>
+<hr>
+<h2 id="sliding-window-log">4) Sliding Window Log</h2>
+<p><strong>How it works</strong></p>
+<ul>
+<li>Maintain a log (queue/list) of <strong>timestamps</strong> for recent requests.</li>
+<li>On each request:
+<ol>
+<li>Compute <code>window_start = now - window_size</code>.</li>
+<li>Remove timestamps <strong>older than window_start</strong>.</li>
+<li>If remaining timestamps count <strong>&lt; limit</strong> → append <code>now</code> and <strong>allow</strong>.</li>
+<li>Else → <strong>deny</strong>.</li>
+</ol>
+</li>
+</ul>
+<p><strong>Pros</strong></p>
+<ul>
+<li>Most <strong>accurate</strong>; no boundary spike behavior.</li>
+</ul>
+<p><strong>Cons</strong></p>
+<ul>
+<li>Can be <strong>memory/CPU intensive</strong> at high request volume (stores many timestamps).</li>
+</ul>
+<hr>
+<h2 id="sliding-window-counter-weighted">5) Sliding Window Counter (weighted)</h2>
+<p><strong>How it works</strong></p>
+<ul>
+<li>Keep only two counters:
+<ul>
+<li><code>prev_count</code> = requests in previous window</li>
+<li><code>curr_count</code> = requests in current window</li>
+</ul>
+</li>
+<li>On each request:
+<ol>
+<li>If we moved into a new window:
+<ul>
+<li><code>prev_count = curr_count</code></li>
+<li><code>curr_count = 0</code></li>
+<li>reset window start</li>
+</ul>
+</li>
+<li>Compute how far we are into current window:<br>
+<code>progress = time_into_window / window_size</code></li>
+<li>Compute <strong>weighted count</strong> (approximate sliding window):<br>
+<code>weighted = prev_count * (1 - progress) + curr_count</code></li>
+<li>If <code>weighted + 1 &lt;= limit</code> → increment <code>curr_count</code> and <strong>allow</strong>.</li>
+<li>Else → <strong>deny</strong>.</li>
+</ol>
+</li>
+</ul>
+<p><strong>Pros</strong></p>
+<ul>
+<li>Smoother than fixed window.</li>
+<li>Much more memory-efficient than sliding log.</li>
+</ul>
+<p><strong>Cons</strong></p>
+<ul>
+<li>Approximation (not as exact as timestamp log).</li>
+<li>More complex than fixed window.</li>
+</ul>
+<hr>
+<h2 id="practical-notes">Practical notes</h2>
+<ul>
+<li>Choose based on traffic:
+<ul>
+<li>Need burst tolerance → <strong>Token Bucket</strong></li>
+<li>Need smoothing/protect downstream → <strong>Leaky Bucket</strong></li>
+<li>Need simplicity → <strong>Fixed Window</strong> (watch edge bursts)</li>
+<li>Need accuracy → <strong>Sliding Log</strong></li>
+<li>Need balance (smooth + efficient) → <strong>Sliding Counter</strong></li>
+</ul>
+</li>
+<li>Communicate limits clearly (e.g., remaining quota/reset headers) so clients can do <strong>retry with backoff</strong>.</li>
+</ul>
+</div>
+</body>
+
+</html>

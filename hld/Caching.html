@@ -1,0 +1,837 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Caching</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="what-is-caching">What is Caching?</h1>
+<ul>
+<li><strong>Caching</strong> = keeping copies of frequently used data in a <strong>fast storage layer</strong> so future requests avoid slower systems (DBs, external APIs).</li>
+<li>Done well, it improves:
+<ul>
+<li><strong>latency</strong> (faster responses)</li>
+<li><strong>throughput</strong> (fewer DB hits)</li>
+<li><strong>cost</strong> (less backend scaling)</li>
+<li><strong>reliability</strong> under spikes (absorbs load)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="why-caching-matters">Why caching matters</h2>
+<ul>
+<li>Without cache, one user action can trigger <strong>many DB queries</strong> (e.g., building a feed: profile, follows, posts, counts, images).</li>
+<li>With cache, most reads become cache hits:
+<ul>
+<li>fewer DB queries/sec</li>
+<li>lower DB CPU</li>
+<li>much faster response time (often ~10x improvement)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="the-anatomy-of-a-cache-key-value-model">The anatomy of a cache (key-value model)</h2>
+<p>Most caches behave like a very fast <strong>key → value</strong> store.</p>
+<h3 id="keys-must-be-designed-well">Keys (must be designed well)</h3>
+<p>Good keys are:</p>
+<ul>
+<li><strong>Deterministic</strong>: same request → same key</li>
+<li><strong>Descriptive</strong>: understandable (<code>user:123:profile</code>)</li>
+<li><strong>Collision-free</strong>: different data never maps to same key</li>
+</ul>
+<p>Examples:</p>
+<ul>
+<li>✅ <code>user:123:profile</code></li>
+<li>✅ <code>product:456:details</code></li>
+<li>✅ <code>feed:user:123:page:1</code></li>
+<li>❌ <code>data1</code>, <code>temp</code>, <code>cache_entry</code></li>
+</ul>
+<h3 id="values">Values</h3>
+<p>Cached data can be:</p>
+<ul>
+<li>serialized objects (JSON / Protobuf / MessagePack)</li>
+<li>raw strings/binary</li>
+<li><strong>precomputed results</strong> (HTML fragments, aggregates)</li>
+</ul>
+<h3 id="metadata-common">Metadata (common)</h3>
+<ul>
+<li>creation time</li>
+<li><strong>TTL / expiration</strong></li>
+<li>access count (for eviction policies)</li>
+<li>size</li>
+</ul>
+<hr>
+<h2 id="cache-layers-where-caching-happens">Cache layers (where caching happens)</h2>
+<p>Caching is usually <strong>layered</strong>; closer to user = faster but less control.</p>
+<h3 id="browser-cache">1) Browser cache</h3>
+<ul>
+<li>Location: user device</li>
+<li>Latency: ~0ms</li>
+<li>Controlled by HTTP headers (<code>Cache-Control</code>, <code>ETag</code>)</li>
+<li>Best for: static assets, cacheable API responses</li>
+</ul>
+<p>Example headers:</p>
+<pre class=" language-http"><code class="prism  language-http"><span class="token header-name keyword">Cache-Control:</span> max-age=3600, public
+<span class="token header-name keyword">ETag:</span> "abc123"
+</code></pre>
+<h3 id="cdn-cache">2) CDN cache</h3>
+<ul>
+<li>Location: edge servers globally</li>
+<li>Latency: ~10–50ms</li>
+<li>Best for: static content/media/public pages</li>
+</ul>
+<h3 id="application-in-process-cache">3) Application (in-process) cache</h3>
+<ul>
+<li>Location: application memory</li>
+<li>Latency: &lt; 1ms</li>
+<li>Best for: hottest data / computed values</li>
+<li>Downside: each app instance has its <strong>own</strong> cache → duplication + inconsistency across instances</li>
+</ul>
+<h3 id="distributed-cache-redismemcached">4) Distributed cache (Redis/Memcached)</h3>
+<ul>
+<li>Location: dedicated cache servers shared across app instances</li>
+<li>Latency: ~1–5ms (network hop)</li>
+<li>Best for: shared state, sessions, common query results</li>
+<li>Typical: app servers ↔ Redis cluster ↔ DB</li>
+</ul>
+<h3 id="database-buffer-pool">5) Database buffer pool</h3>
+<ul>
+<li>DB caches hot pages internally</li>
+<li>Transparent to app; configured at DB level</li>
+</ul>
+<hr>
+<h2 id="cache-hit-vs-miss">Cache hit vs miss</h2>
+<ul>
+<li><strong>Hit</strong>: key exists → return cached value immediately</li>
+<li><strong>Miss</strong>: key absent → fetch from source (DB/API), optionally cache, then return</li>
+</ul>
+<p>Hit ratio:</p>
+<pre class=" language-text"><code class="prism  language-text">Hit Ratio = Hits / (Hits + Misses)
+</code></pre>
+<p>Interpretation:</p>
+<ul>
+<li>
+<blockquote>
+<p>95% excellent</p>
+</blockquote>
+</li>
+<li>80–95% good</li>
+<li>50–80% moderate</li>
+<li>&lt;50% poor (wrong data cached, undersized cache, poor key strategy)</li>
+</ul>
+<hr>
+<h2 id="what-to-cache-and-what-not-to">What to cache (and what not to)</h2>
+<h3 id="great-cache-candidates">Great cache candidates</h3>
+<ul>
+<li><strong>read-heavy</strong> data (same reads repeated)</li>
+<li><strong>expensive computations</strong> (joins/aggregations)</li>
+<li><strong>slow sources</strong> (external APIs)</li>
+<li><strong>stable/reference</strong> data (config, metadata)</li>
+</ul>
+<h3 id="poor-candidates">Poor candidates</h3>
+<ul>
+<li><strong>write-heavy</strong> data (invalidation overhead &gt; benefit)</li>
+<li>highly <strong>unique</strong> requests (low reuse → low hit ratio)</li>
+<li><strong>very large</strong> objects (memory hog)</li>
+<li>highly <strong>time-sensitive</strong> data (staleness unacceptable)</li>
+</ul>
+<h3 id="rule">80/20 rule</h3>
+<p>Often a small “hot set” drives most traffic → cache that aggressively.</p>
+<hr>
+<h2 id="cache-consistency-the-hard-part">Cache consistency (the hard part)</h2>
+<p>Caches can become <strong>stale</strong> when source changes.</p>
+<p>Common approaches:</p>
+<ul>
+<li><strong>TTL-based</strong>: simplest; staleness up to TTL</li>
+<li><strong>Explicit invalidation</strong>: delete/update cache on writes (more consistent, more complex)</li>
+<li><strong>Write-through</strong>: write DB and cache together (consistent, higher write latency)</li>
+<li><strong>Eventual consistency</strong>: accept temporary staleness for performance/availability</li>
+</ul>
+<p>Your choice depends on the domain:</p>
+<ul>
+<li>stale product price for 5 minutes might be OK</li>
+<li>stale bank balance is not</li>
+</ul>
+<hr>
+<h2 id="caching-anti-patterns">Caching anti-patterns</h2>
+<ul>
+<li><strong>Cache everything</strong> → memory exhaustion, low hit ratio, complexity without payoff</li>
+<li><strong>Infinite TTL</strong> → stale forever unless invalidation is perfect (it won’t be)</li>
+<li><strong>Cache as primary storage</strong> → data loss on eviction/crash; DB should remain source of truth</li>
+</ul>
+<hr>
+<h2 id="cache-in-distributed-systems-extra-concerns">Cache in distributed systems (extra concerns)</h2>
+<h3 id="consistency-across-nodes">Consistency across nodes</h3>
+<ul>
+<li>Multiple cache nodes/replicas → invalidation and replication delays must be considered.</li>
+</ul>
+<h3 id="partitioning">Partitioning</h3>
+<ul>
+<li>Large caches shard keys across nodes.</li>
+<li><strong>Consistent hashing</strong> reduces key remapping when nodes change (prevents miss storms).</li>
+</ul>
+<h3 id="cache-failure-handling-strategies">Cache failure handling strategies</h3>
+<ul>
+<li><strong>Fail open</strong>: bypass cache, hit DB (cache is an optimization)</li>
+<li><strong>Fail closed</strong>: error if cache is required</li>
+<li><strong>Graceful degradation</strong>: serve stale if available</li>
+</ul>
+<hr>
+<h2 id="thundering-herd-cache-stampede">Thundering herd (cache stampede)</h2>
+<ul>
+<li>Popular key expires → many clients miss simultaneously → DB overload.</li>
+<li>Common mitigations: request coalescing/locking, early refresh, background refresh.</li>
+</ul>
+<hr>
+<h2 id="measuring-cache-performance-must-monitor">Measuring cache performance (must monitor)</h2>
+<p>Key metrics:</p>
+<ul>
+<li>hit ratio</li>
+<li>latency (p50/p99)</li>
+<li>memory usage</li>
+<li>eviction rate (high evictions often means undersized cache)</li>
+<li>miss latency (DB pain)</li>
+</ul>
+<p>A sudden hit ratio drop or eviction spike usually signals a caching problem.</p>
+<hr>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Caching is a core scaling tool: faster reads + reduced backend load.</li>
+<li>Use layered caches (browser/CDN/app/distributed/DB).</li>
+<li>Design keys carefully, cache the hot set, and treat <strong>consistency</strong> as the main challenge.</li>
+<li>Avoid anti-patterns and monitor hit ratio + evictions + latency continuously.</li>
+</ul>
+<h1 id="cache-aside-pattern-lazy-loading">Cache-Aside Pattern (Lazy Loading)</h1>
+<ul>
+<li><strong>Cache-aside</strong>: the application explicitly manages the cache.</li>
+<li><strong>Reads</strong>: cache first → on miss, read DB → populate cache.</li>
+<li><strong>Writes</strong>: write DB → <strong>invalidate</strong> cache (delete key) so next read reloads fresh data.</li>
+<li>Most common caching pattern because it’s simple and works with almost any DB/cache.</li>
+</ul>
+<hr>
+<h2 id="how-cache-aside-works">How Cache-Aside Works</h2>
+<h3 id="read-path">Read path</h3>
+<ol>
+<li>App computes cache key (e.g., <code>user:123:profile</code>)</li>
+<li><strong>GET cache</strong></li>
+<li>If <strong>hit</strong> → return cached value</li>
+<li>If <strong>miss</strong> → query DB</li>
+<li>Store result in cache with TTL</li>
+<li>Return result</li>
+</ol>
+<h3 id="write-path">Write path</h3>
+<ol>
+<li>App writes to DB (source of truth)</li>
+<li>App <strong>deletes/invalidates</strong> related cache keys</li>
+<li>Next read repopulates cache from DB</li>
+</ol>
+<p>This gives “near real-time” freshness depending on invalidation correctness and TTL.</p>
+<hr>
+<h2 id="why-invalidate-instead-of-update">Why Invalidate Instead of Update?</h2>
+<ul>
+<li>Updating cache on write sounds nice but is riskier:
+<ul>
+<li>you must update <strong>all</strong> related keys/derived caches (easy to miss)</li>
+<li>race conditions can lead to stale overwrites</li>
+</ul>
+</li>
+<li>Invalidation is simpler:
+<ul>
+<li>delete the key and force next read to rebuild from truth</li>
+</ul>
+</li>
+<li>Trade-off: next read after invalidation pays the DB cost (a controlled cache miss).</li>
+</ul>
+<hr>
+<h2 id="implementation-details-things-that-matter">Implementation Details (things that matter)</h2>
+<ul>
+<li><strong>Key design</strong>
+<ul>
+<li>deterministic, unique, versionable (e.g., <code>v1:user:123</code>)</li>
+</ul>
+</li>
+<li><strong>TTL</strong>
+<ul>
+<li>prevents infinite staleness if invalidation fails</li>
+<li>choose based on freshness tolerance</li>
+</ul>
+</li>
+<li><strong>Serialization</strong>
+<ul>
+<li>store as JSON/Protobuf; be consistent</li>
+</ul>
+</li>
+<li><strong>Negative caching</strong>
+<ul>
+<li>optionally cache “not found” briefly to avoid repeated DB hits for missing keys</li>
+</ul>
+</li>
+<li><strong>Idempotent invalidation</strong>
+<ul>
+<li>deleting a key multiple times is safe</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="when-to-use-cache-aside">When to Use Cache-Aside</h2>
+<ul>
+<li>Read-heavy workloads where occasional stale reads are acceptable.</li>
+<li>Data is expensive to compute/fetch and reused often.</li>
+<li>You want maximum control in application code (works across many data stores).</li>
+</ul>
+<hr>
+<h2 id="handling-cache-failures">Handling Cache Failures</h2>
+<p>Decide behavior when cache is down:</p>
+<ul>
+<li><strong>Fail open</strong> (common): bypass cache and hit DB directly (higher DB load).</li>
+<li><strong>Fail closed</strong>: return error if cache is required (rare).</li>
+<li><strong>Graceful degradation</strong>: serve stale values if you keep a local fallback.</li>
+</ul>
+<p>Also monitor for DB overload risk if cache goes down (sudden miss storm).</p>
+<hr>
+<h2 id="the-cache-stampede-problem">The Cache Stampede Problem</h2>
+<ul>
+<li>When a hot key expires/gets invalidated, many requests miss at once → DB overload.<br>
+Common mitigations:</li>
+<li><strong>Request coalescing / locking</strong>: only one request rebuilds, others wait.</li>
+<li><strong>Early refresh</strong>: refresh before TTL expiry probabilistically.</li>
+<li><strong>Stale-while-revalidate</strong>: serve stale briefly while one worker refreshes.</li>
+</ul>
+<hr>
+<h2 id="cache-invalidation-patterns">Cache Invalidation Patterns</h2>
+<ul>
+<li><strong>Delete on write</strong> (most common)</li>
+<li><strong>Invalidate multiple related keys</strong> (careful: lists/aggregates need more keys)</li>
+<li><strong>Event-driven invalidation</strong> (publish change events to invalidate across services)</li>
+<li>Prefer keeping invalidation logic close to the write path to avoid drift.</li>
+</ul>
+<hr>
+<h2 id="versioned-keys-for-schema-changes">Versioned Keys for Schema Changes</h2>
+<ul>
+<li>If cached value format changes, old cached data can break deserialization.</li>
+<li>Use versioned keys:
+<ul>
+<li><code>v1:user:123</code> → later <code>v2:user:123</code></li>
+</ul>
+</li>
+<li>Rolling deployments can read/write separate versions safely; old cache naturally expires.</li>
+</ul>
+<hr>
+<h2 id="monitoring-cache-aside">Monitoring Cache-Aside</h2>
+<p>Track:</p>
+<ul>
+<li><strong>hit ratio</strong></li>
+<li>cache latency (p50/p99)</li>
+<li>DB QPS caused by cache misses</li>
+<li>eviction/TTL expiry patterns</li>
+<li>stampede indicators (spiky miss rate)</li>
+</ul>
+<hr>
+<h2 id="summary-1">Summary</h2>
+<ul>
+<li>Cache-aside = app-managed caching: <strong>read-through on miss</strong>, <strong>invalidate on write</strong>.</li>
+<li>Simple and flexible, but correctness depends on good keys, TTLs, and robust invalidation + stampede protection.</li>
+</ul>
+<h1 id="read-through-vs-write-through-cache">Read-Through vs Write-Through Cache</h1>
+<ul>
+<li>In <strong>cache-aside</strong>, the <em>application</em> orchestrates cache + DB.</li>
+<li>In <strong>read-through / write-through</strong>, the <em>cache layer</em> becomes the orchestrator: the app mostly talks to <strong>cache.get</strong> and <strong>cache.set</strong>, and the cache handles DB interaction via configured hooks.</li>
+<li>These patterns often combine to make cache + DB feel like one unified data access layer.</li>
+</ul>
+<hr>
+<h2 id="read-through-cache">Read-Through Cache</h2>
+<h3 id="what-it-is">What it is</h3>
+<ul>
+<li>App reads from <strong>cache only</strong>.</li>
+<li>On a miss, the <strong>cache loads from DB</strong> automatically (via a loader function), stores it, and returns it.</li>
+</ul>
+<h3 id="how-it-works-miss-scenario">How it works (miss scenario)</h3>
+<ol>
+<li>App calls <code>cache.get("user:123")</code></li>
+<li>Cache checks local store</li>
+<li><strong>Miss</strong> → cache calls <strong>loader</strong></li>
+<li>Loader queries DB and returns the record</li>
+<li>Cache stores value (usually with TTL) and returns it to app</li>
+</ol>
+<h3 id="why-it-simplifies-app-code">Why it simplifies app code</h3>
+<ul>
+<li>Cache-aside:
+<ul>
+<li>app checks cache, on miss queries DB, then populates cache.</li>
+</ul>
+</li>
+<li>Read-through:
+<ul>
+<li>app does only: <code>return cache.get(key)</code>.</li>
+</ul>
+</li>
+</ul>
+<h3 id="cache-loader-required">Cache loader (required)</h3>
+<ul>
+<li>Cache needs a “how to load” rule:
+<ul>
+<li>parse key → decide which table/query to use.</li>
+</ul>
+</li>
+<li>This centralizes read population logic (good), but ties cache config to schema (trade-off).</li>
+</ul>
+<h3 id="advantages">Advantages</h3>
+<ul>
+<li><strong>Simpler application code</strong> (no miss handling scattered across services)</li>
+<li><strong>Consistent loading logic</strong> (one loader instead of many implementations)</li>
+<li><strong>Fewer bugs</strong> (can’t forget to populate cache)</li>
+<li><strong>Easier testing</strong> (app code depends less on DB)</li>
+</ul>
+<h3 id="disadvantages">Disadvantages</h3>
+<ul>
+<li><strong>Cache layer complexity</strong> (must implement loaders correctly)</li>
+<li><strong>Tighter coupling</strong> to DB schema and key patterns</li>
+<li><strong>Cold start latency</strong>: first access to a key still hits DB</li>
+<li>Harder to implement special per-key caching behavior in app code</li>
+</ul>
+<hr>
+<h2 id="write-through-cache">Write-Through Cache</h2>
+<h3 id="what-it-is-1">What it is</h3>
+<ul>
+<li>App writes to <strong>cache</strong>, and cache writes to <strong>DB synchronously</strong>.</li>
+<li>A write is “done” only after DB and cache are updated.</li>
+</ul>
+<h3 id="how-it-works">How it works</h3>
+<ol>
+<li>App calls <code>cache.set("user:123", newData)</code></li>
+<li>Cache calls <strong>writer</strong> to persist to DB</li>
+<li>DB confirms write</li>
+<li>Cache stores new value</li>
+<li>Cache returns success to app</li>
+</ol>
+<h3 id="key-property">Key property</h3>
+<ul>
+<li>After the write returns, <strong>cache and DB are in sync</strong> (stronger “read-your-writes” behavior than cache-aside invalidation).</li>
+</ul>
+<h3 id="writer-configuration-required">Writer configuration (required)</h3>
+<ul>
+<li>Similar to loader, but for writes:
+<ul>
+<li>parse key → run correct update/insert SQL.</li>
+</ul>
+</li>
+</ul>
+<h3 id="advantages-1">Advantages</h3>
+<ul>
+<li><strong>Strong consistency after writes</strong> (cache is fresh immediately after update)</li>
+<li>Avoids the “first read after write is a miss” problem of cache-aside</li>
+<li>Centralizes persistence logic at cache layer</li>
+</ul>
+<h3 id="disadvantages-1">Disadvantages</h3>
+<ul>
+<li><strong>Higher write latency</strong> (must wait for DB write + cache update)</li>
+<li>More cache configuration complexity (writers for different keys)</li>
+<li>Failure cases are trickier because two systems are involved</li>
+</ul>
+<hr>
+<h2 id="read-through--write-through-combined">Read-Through + Write-Through Combined</h2>
+<ul>
+<li>Together they form a unified access layer:</li>
+</ul>
+<p><strong>Reads</strong></p>
+<ul>
+<li><code>cache.get(key)</code> → loads from DB on miss</li>
+</ul>
+<p><strong>Writes</strong></p>
+<ul>
+<li><code>cache.set(key, value)</code> → persists to DB and updates cache</li>
+</ul>
+<p>Benefits:</p>
+<ul>
+<li>App talks only to cache</li>
+<li>Reads populate automatically</li>
+<li>Writes keep cache current</li>
+</ul>
+<hr>
+<h2 id="comparing-the-patterns-big-picture">Comparing the patterns (big picture)</h2>
+
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Cache-Aside</th>
+<th>Read-Through</th>
+<th>Write-Through</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Who populates on miss?</td>
+<td>App</td>
+<td>Cache</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>Who writes DB?</td>
+<td>App</td>
+<td>N/A</td>
+<td>Cache</td>
+</tr>
+<tr>
+<td>App complexity</td>
+<td>Higher</td>
+<td>Lower</td>
+<td>Lower</td>
+</tr>
+<tr>
+<td>Cache layer complexity</td>
+<td>Lower</td>
+<td>Higher</td>
+<td>Higher</td>
+</tr>
+<tr>
+<td>Consistency after write</td>
+<td>Often “eventual” (invalidate)</td>
+<td>depends</td>
+<td>Stronger (cache updated)</td>
+</tr>
+<tr>
+<td>Typical fit</td>
+<td>maximum control, optional cache</td>
+<td>standard reads</td>
+<td>read-after-write use cases</td>
+</tr>
+</tbody>
+</table><hr>
+<h2 id="write-through-latency-impact-intuition">Write-Through latency impact (intuition)</h2>
+<ul>
+<li>Cache-aside write often looks like:
+<ul>
+<li>DB write (~50ms) + cache delete (~2ms)</li>
+</ul>
+</li>
+<li>Write-through:
+<ul>
+<li>cache set triggers DB write + cache store (more sequential)</li>
+</ul>
+</li>
+<li>In many real systems, the overhead is small compared to DB latency, but it is still an extra step you pay on every write.</li>
+</ul>
+<hr>
+<h2 id="handling-failures">Handling failures</h2>
+<h3 id="read-through-failure-handling">Read-through failure handling</h3>
+<ul>
+<li>If miss occurs and DB is down:
+<ul>
+<li>cache cannot load → error propagates to app.</li>
+</ul>
+</li>
+<li>Possible strategies:
+<ul>
+<li>serve <strong>stale</strong> cached value if you have one</li>
+<li>fallback defaults</li>
+<li>propagate error</li>
+</ul>
+</li>
+</ul>
+<h3 id="write-through-failure-handling-two-key-scenarios">Write-through failure handling (two key scenarios)</h3>
+<ol>
+<li><strong>DB write fails</strong></li>
+</ol>
+<ul>
+<li>Cache should <strong>not</strong> update local value → both remain old (safe, consistent).</li>
+</ul>
+<ol start="2">
+<li><strong>DB write succeeds but cache store fails</strong></li>
+</ol>
+<ul>
+<li>DB has new value, cache has old → inconsistent.</li>
+<li>Common mitigation: <strong>invalidate the cache key</strong> on any post-DB failure so the next read reloads from DB.</li>
+</ul>
+<hr>
+<h2 id="practical-implementation-patterns">Practical implementation patterns</h2>
+<ul>
+<li>In-memory loading caches:
+<ul>
+<li>Caffeine/Guava-style “loading cache” → read-through via loader function.</li>
+</ul>
+</li>
+<li>Redis/Memcached:
+<ul>
+<li>they don’t do true read/write-through natively in most setups; you usually build a wrapper layer.</li>
+</ul>
+</li>
+<li>Distributed caches that support it natively:
+<ul>
+<li>Hazelcast/Ignite/Coherence provide loader/writer hooks.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="read-through-and-data-warming-cold-cache-problem">Read-through and data warming (cold cache problem)</h2>
+<ul>
+<li>Cold start: first access to many keys hits DB → spike.</li>
+<li>Warming strategies:
+<ul>
+<li><strong>passive warming</strong>: accept initial misses; cache fills over time</li>
+<li><strong>active warming</strong>: preload hot keys (top users/products) before full traffic</li>
+</ul>
+</li>
+<li>Protect DB during warming: rate limit, gradual rollout, prioritize hottest keys.</li>
+</ul>
+<hr>
+<h2 id="write-through-vs-cache-aside-invalidation-read-after-write">Write-through vs cache-aside invalidation (read-after-write)</h2>
+<ul>
+<li>Cache-aside:
+<ul>
+<li>write → invalidate → next read is a <strong>miss</strong> → DB hit → repopulate</li>
+</ul>
+</li>
+<li>Write-through:
+<ul>
+<li>write → cache updated → next read is a <strong>hit</strong></li>
+</ul>
+</li>
+<li>Write-through is beneficial when users commonly read immediately after updating.</li>
+</ul>
+<hr>
+<h2 id="consistency-considerations-write-through-is-not-magically-perfect">Consistency considerations (write-through is not magically perfect)</h2>
+<h3 id="race-conditions">Race conditions</h3>
+<ul>
+<li>Two concurrent writes can interleave such that cache ends up with an older value than DB.</li>
+<li>Mitigation: <strong>optimistic locking/versioning</strong> in DB, only update cache if DB update succeeds with expected version.</li>
+</ul>
+<h3 id="db-triggersside-effects">DB triggers/side effects</h3>
+<ul>
+<li>If DB triggers add/modify fields (e.g., <code>updated_at</code>, computed columns), write-through might cache the <strong>pre-trigger</strong> value.</li>
+<li>Mitigation: after write, fetch the final DB state (or avoid triggers that mutate the persisted record shape).</li>
+</ul>
+<hr>
+<h2 id="summary-2">Summary</h2>
+<ul>
+<li><strong>Read-through</strong>: cache loads from DB on miss via a loader → very simple read path for apps.</li>
+<li><strong>Write-through</strong>: cache persists to DB synchronously via a writer → cache is fresh after writes but adds write latency.</li>
+<li>Combined, they centralize caching logic, but shift complexity into cache configuration and require careful failure/race handling.</li>
+</ul>
+<h1 id="write-behind-cache-write-back">Write-Behind Cache (Write-Back)</h1>
+<ul>
+<li><strong>Write-behind</strong>: write to <strong>cache immediately</strong>, and persist to <strong>database later</strong> via an async background writer.</li>
+<li>Goal: reduce <strong>write latency</strong> and increase <strong>throughput</strong> for write-heavy or DB-latency-sensitive systems.</li>
+<li>Trade-off: until the DB write finishes, the cache may be the <em>only</em> place the new data exists → <strong>durability risk</strong>.</li>
+</ul>
+<hr>
+<h2 id="how-write-behind-works">How Write-Behind Works</h2>
+<h3 id="write-path-fast">Write path (fast)</h3>
+<ol>
+<li>App calls <code>cache.set(key, value)</code></li>
+<li>Cache stores value and returns <strong>success immediately</strong></li>
+<li>Cache enqueues a “pending write” record for background persistence</li>
+</ol>
+<h3 id="background-persistence-slow-path">Background persistence (slow path)</h3>
+<ol start="4">
+<li>A background worker drains pending writes</li>
+<li>Worker writes to DB</li>
+<li>On success, pending write is removed/marked complete</li>
+</ol>
+<h3 id="read-behavior">Read behavior</h3>
+<ul>
+<li>Reads usually hit cache and see the latest value immediately (good for UX).</li>
+<li>If a cache miss happens, DB may still have the <strong>old value</strong> until persistence completes.</li>
+</ul>
+<hr>
+<h2 id="the-write-queue">The Write Queue</h2>
+<ul>
+<li>Write-behind needs a <strong>write queue / buffer</strong> to hold pending DB updates.</li>
+<li>Implementations vary:
+<ul>
+<li>in-memory queue (fast, risky)</li>
+<li>durable queue/log (safer: WAL-style, Kafka, Redis Streams, disk-backed buffer)</li>
+</ul>
+</li>
+<li>The queue controls:
+<ul>
+<li>ordering, retries, batching, backpressure (what if queue grows?)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="write-coalescing">Write Coalescing</h2>
+<ul>
+<li>If multiple writes occur for the same key before persistence:
+<ul>
+<li>you don’t want to write every intermediate value to DB</li>
+</ul>
+</li>
+<li><strong>Coalescing</strong> merges multiple updates into one:
+<ul>
+<li>keep only the <strong>latest</strong> value per key (common)</li>
+<li>or merge deltas if domain supports it</li>
+</ul>
+</li>
+<li>Benefit: reduces DB writes dramatically under “hot key” traffic.</li>
+</ul>
+<hr>
+<h2 id="batching-strategies">Batching Strategies</h2>
+<ul>
+<li>Background writer often batches writes for efficiency:
+<ul>
+<li>reduces network round trips</li>
+<li>improves DB throughput</li>
+</ul>
+</li>
+<li>Batch policies:
+<ul>
+<li>batch by <strong>count</strong> (e.g., 100 writes)</li>
+<li>batch by <strong>time</strong> (e.g., flush every 50ms)</li>
+<li>batch by <strong>size</strong> (bytes)</li>
+</ul>
+</li>
+<li>Trade-off: larger batches = better throughput but higher “data only in cache” window.</li>
+</ul>
+<hr>
+<h2 id="durability-risk-the-big-downside">Durability Risk (the big downside)</h2>
+<ul>
+<li>Until DB write completes, data may exist only in cache.</li>
+<li>If cache node crashes/evicts before flush → <strong>data loss</strong>.</li>
+<li>Risk increases when:
+<ul>
+<li>cache is purely in-memory</li>
+<li>flush interval is long</li>
+<li>traffic spikes cause big backlog</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="mitigating-durability-risk">Mitigating Durability Risk</h2>
+<p>Common mitigations (pick based on how much data loss you can tolerate):</p>
+<ul>
+<li><strong>Durable write log</strong> before ACKing the app (WAL-like)
+<ul>
+<li>write intent to disk / Kafka / Redis Streams first</li>
+</ul>
+</li>
+<li><strong>Replication</strong> in cache (primary-replica) so one node failure doesn’t lose pending writes</li>
+<li><strong>Frequent flush</strong> / smaller buffers to reduce exposure window</li>
+<li><strong>Persist critical writes synchronously</strong> (hybrid: write-through for critical, write-behind for non-critical)</li>
+<li><strong>Backpressure</strong>: if queue too large, slow/stop accepting writes (or degrade mode)</li>
+</ul>
+<hr>
+<h2 id="handling-write-failures">Handling Write Failures</h2>
+<ul>
+<li>DB writes can fail due to transient or permanent issues.</li>
+<li>Typical strategy:
+<ul>
+<li>retry with exponential backoff + jitter</li>
+<li>after max retries → send to DLQ / “failed writes” store for investigation</li>
+</ul>
+</li>
+<li>Important: app already got “success” from cache → you must decide:
+<ul>
+<li>compensate later (mark record invalid, notify user)</li>
+<li>or guarantee durability before ACK (stronger mitigation)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="ordering-guarantees">Ordering Guarantees</h2>
+<ul>
+<li>Write-behind complicates ordering:
+<ul>
+<li>DB must see writes in the right order <strong>per key</strong>.</li>
+</ul>
+</li>
+<li>Approaches:
+<ul>
+<li>maintain ordering in the write queue per key/partition</li>
+<li>use version numbers / compare-and-set (optimistic concurrency) in DB</li>
+</ul>
+</li>
+<li>Across different keys, global ordering is usually not guaranteed (and often unnecessary).</li>
+</ul>
+<hr>
+<h2 id="when-to-use-write-behind">When to Use Write-Behind</h2>
+<p>Use when:</p>
+<ul>
+<li><strong>write latency must be very low</strong></li>
+<li>DB is slow/distant, or you want to absorb spikes</li>
+<li>you can tolerate eventual persistence or small risk window (or you mitigate it)</li>
+</ul>
+<p>Avoid when:</p>
+<ul>
+<li>you need strict durability/consistency immediately (payments, balances)</li>
+<li>you can’t tolerate losing recently written data</li>
+</ul>
+<hr>
+<h2 id="real-world-examples">Real-World Examples</h2>
+<ul>
+<li>Write-heavy counters/metrics (views/likes) where small loss is acceptable</li>
+<li>Activity tracking, telemetry ingestion</li>
+<li>Systems that can rebuild from logs or accept eventual correction</li>
+</ul>
+<hr>
+<h2 id="comparing-write-patterns-quick">Comparing Write Patterns (quick)</h2>
+<ul>
+<li><strong>Cache-aside writes</strong>: DB write + cache invalidate → consistent eventually; next read often misses once.</li>
+<li><strong>Write-through</strong>: cache write triggers immediate DB write → stronger consistency; higher latency.</li>
+<li><strong>Write-behind</strong>: cache ACK immediately, DB later → lowest latency; highest durability complexity.</li>
+</ul>
+<hr>
+<h2 id="implementation-considerations">Implementation Considerations</h2>
+<ul>
+<li>Choose where the write queue lives (in-memory vs durable).</li>
+<li>Decide flush triggers (time/count/size).</li>
+<li>Coalesce hot keys; batch for throughput.</li>
+<li>Plan for failures: retries, DLQ, observability.</li>
+<li>Monitor: queue depth, flush latency, DB error rate, “time-to-persist” SLO.</li>
+</ul>
+<hr>
+<h2 id="summary-3">Summary</h2>
+<ul>
+<li>Write-behind makes writes fast by persisting asynchronously.</li>
+<li>It’s powerful for throughput but introduces a real durability window and complex failure/ordering handling.</li>
+<li>Use it only when the latency win is worth the extra engineering and risk mitigation.</li>
+</ul>
+<h1 id="cache-eviction-policies-brief">Cache Eviction Policies (brief)</h1>
+<h2 id="least-recently-used-lru">1) Least Recently Used (LRU)</h2>
+<ul>
+<li>Evict the item that was <strong>not accessed for the longest time</strong>.</li>
+<li>Works well when “recently used = likely to be used again”.</li>
+</ul>
+<h2 id="least-frequently-used-lfu">2) Least Frequently Used (LFU)</h2>
+<ul>
+<li>Evict the item with the <strong>lowest access count</strong>.</li>
+<li>Keeps “popular” items, but needs frequency tracking.</li>
+</ul>
+<h2 id="first-in-first-out-fifo">3) First In, First Out (FIFO)</h2>
+<ul>
+<li>Evict the <strong>oldest inserted</strong> item (ignores usage).</li>
+<li>Simple, but can evict hot items.</li>
+</ul>
+<h2 id="random-replacement-rr">4) Random Replacement (RR)</h2>
+<ul>
+<li>Evict a <strong>random</strong> item.</li>
+<li>Minimal overhead; unpredictable hit rates.</li>
+</ul>
+<h2 id="most-recently-used-mru">5) Most Recently Used (MRU)</h2>
+<ul>
+<li>Evict the <strong>most recently accessed</strong> item.</li>
+<li>Useful in specific patterns (e.g., recent items are “one-off”); uncommon generally.</li>
+</ul>
+<h2 id="time-to-live-ttl">6) Time To Live (TTL)</h2>
+<ul>
+<li>Evict items after a <strong>fixed expiration time</strong>, regardless of access.</li>
+<li>Helps freshness; may evict still-hot keys.</li>
+</ul>
+<h2 id="two-tiered-caching">7) Two-Tiered Caching</h2>
+<ul>
+<li>Not a single eviction rule—an architecture:
+<ul>
+<li><strong>Tier 1</strong>: local in-memory (fast, small)</li>
+<li><strong>Tier 2</strong>: distributed cache (slower, bigger)</li>
+</ul>
+</li>
+<li>Eviction happens per tier (often LRU/LFU/TTL), with local tier evicting more aggressively.</li>
+</ul>
+</div>
+</body>
+
+</html>

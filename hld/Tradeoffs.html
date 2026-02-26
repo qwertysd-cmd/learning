@@ -1,0 +1,993 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tradeoffs</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="vertical-vs-horizontal-scaling">Vertical vs Horizontal Scaling</h1>
+<h2 id="definition">Definition</h2>
+<ul>
+<li><strong>Scaling</strong> means increasing system capacity to handle more load (traffic, data, compute).</li>
+<li>Two primary strategies:
+<ul>
+<li><strong>Vertical scaling (scale up)</strong>: upgrade a single machine to be more powerful.</li>
+<li><strong>Horizontal scaling (scale out)</strong>: add more machines and distribute load.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="vertical-scaling-scaling-up">1) Vertical scaling (scaling up)</h2>
+<ul>
+<li>Increase the power of an existing server by upgrading hardware resources:
+<ul>
+<li><strong>CPU</strong>: more cores / faster processors</li>
+<li><strong>RAM</strong>: larger memory to hold more working set and reduce disk usage</li>
+<li><strong>Storage</strong>: faster disks (SSD/NVMe) and/or more capacity</li>
+</ul>
+</li>
+</ul>
+<h3 id="pros-of-vertical-scaling">Pros of vertical scaling</h3>
+<ul>
+<li><strong>Simplicity</strong>
+<ul>
+<li>minimal architectural change; usually no load balancing/distribution needed</li>
+</ul>
+</li>
+<li><strong>Lower latency</strong>
+<ul>
+<li>everything is on one machine → no inter-server communication</li>
+</ul>
+</li>
+<li><strong>Reduced software costs (sometimes)</strong>
+<ul>
+<li>can be cheaper initially for moderate growth (especially with licensed software)</li>
+</ul>
+</li>
+<li><strong>No major code changes</strong>
+<ul>
+<li>often requires little to no changes in the application codebase</li>
+</ul>
+</li>
+</ul>
+<h3 id="cons-of-vertical-scaling">Cons of vertical scaling</h3>
+<ul>
+<li><strong>Limited scalability</strong>
+<ul>
+<li>a single machine has a hard upper bound (max CPU/RAM/disk supported)</li>
+</ul>
+</li>
+<li><strong>Single point of failure</strong>
+<ul>
+<li>if the machine goes down, the whole service goes down</li>
+</ul>
+</li>
+<li><strong>Downtime during upgrades</strong>
+<ul>
+<li>hardware upgrades often require taking the server offline</li>
+</ul>
+</li>
+<li><strong>Higher long-term cost</strong>
+<ul>
+<li>high-end hardware gets disproportionately expensive (“premium scaling”)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="horizontal-scaling-scaling-out">2) Horizontal scaling (scaling out)</h2>
+<ul>
+<li>Add more servers/nodes and distribute traffic across them.</li>
+<li>Typical setup:
+<ul>
+<li>multiple instances of the application</li>
+<li>a <strong>load balancer</strong> routes requests across instances</li>
+</ul>
+</li>
+</ul>
+<h3 id="pros-of-horizontal-scaling">Pros of horizontal scaling</h3>
+<ul>
+<li><strong>Near-limitless scalability</strong>
+<ul>
+<li>add nodes as long as your architecture supports distribution</li>
+</ul>
+</li>
+<li><strong>Improved fault tolerance</strong>
+<ul>
+<li>failure of one node doesn’t take down the whole system</li>
+</ul>
+</li>
+<li><strong>Cost-effective</strong>
+<ul>
+<li>uses commodity hardware instead of expensive high-end machines</li>
+</ul>
+</li>
+</ul>
+<h3 id="cons-of-horizontal-scaling">Cons of horizontal scaling</h3>
+<ul>
+<li><strong>Complexity</strong>
+<ul>
+<li>introduces challenges around:
+<ul>
+<li>load balancing</li>
+<li>distributed state and caching</li>
+<li>data consistency</li>
+<li>inter-service communication</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Increased latency</strong>
+<ul>
+<li>network hops between services/nodes can add latency vs single-machine execution</li>
+</ul>
+</li>
+<li><strong>Higher setup/maintenance cost</strong>
+<ul>
+<li>more infrastructure to run, monitor, and operate</li>
+</ul>
+</li>
+<li><strong>Application compatibility</strong>
+<ul>
+<li>code may need changes to work well in distributed environments (statelessness, idempotency, concurrency handling)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="when-to-choose-vertical-vs-horizontal-scaling">3) When to choose vertical vs horizontal scaling</h2>
+<p>Key decision factors:</p>
+<ul>
+<li><strong>Cost</strong>
+<ul>
+<li>upfront hardware vs long-term operating costs and scaling path</li>
+</ul>
+</li>
+<li><strong>Workload type</strong>
+<ul>
+<li>CPU-bound, memory-bound, or I/O-bound</li>
+<li>whether the work is easily parallelizable across nodes</li>
+</ul>
+</li>
+<li><strong>Architectural complexity</strong>
+<ul>
+<li>can the app be safely distributed (statelessness, consistent data model)?</li>
+</ul>
+</li>
+<li><strong>Future growth</strong>
+<ul>
+<li>small predictable growth vs large/uncertain growth</li>
+</ul>
+</li>
+</ul>
+<h3 id="when-to-choose-vertical-scaling">When to choose vertical scaling</h3>
+<ul>
+<li><strong>Small to medium systems</strong>
+<ul>
+<li>growth is limited/predictable and upgrades meet demand</li>
+</ul>
+</li>
+<li><strong>Legacy applications</strong>
+<ul>
+<li>tightly coupled systems that are difficult to distribute</li>
+</ul>
+</li>
+<li><strong>Low latency requirements</strong>
+<ul>
+<li>where network hops are unacceptable</li>
+</ul>
+</li>
+<li><strong>Cost-sensitive constraints</strong>
+<ul>
+<li>e.g., expensive per-node licensing makes horizontal scaling costly</li>
+</ul>
+</li>
+</ul>
+<h3 id="when-to-choose-horizontal-scaling">When to choose horizontal scaling</h3>
+<ul>
+<li><strong>Rapid growth</strong>
+<ul>
+<li>traffic increasing quickly and unpredictably</li>
+</ul>
+</li>
+<li><strong>High availability requirements</strong>
+<ul>
+<li>must survive node failures with minimal downtime</li>
+</ul>
+</li>
+<li><strong>Easily distributable workloads</strong>
+<ul>
+<li>stateless services, parallelizable compute, partitionable data</li>
+</ul>
+</li>
+<li><strong>Microservices architectures</strong>
+<ul>
+<li>designed to scale out naturally</li>
+</ul>
+</li>
+<li><strong>Cost effectiveness at scale</strong>
+<ul>
+<li>commodity nodes scale cheaper than ultra-high-end machines</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="combining-vertical-and-horizontal-scaling">4) Combining vertical and horizontal scaling</h2>
+<ul>
+<li>Many real systems use both:
+<ul>
+<li>scale up first (quick win)</li>
+<li>then scale out when one machine hits limits</li>
+</ul>
+</li>
+</ul>
+<p>Examples:</p>
+<ul>
+<li><strong>Vertically scaled clusters</strong>
+<ul>
+<li>each node is powerful, and you run many nodes (scale up + out)</li>
+</ul>
+</li>
+<li><strong>Database sharding</strong>
+<ul>
+<li>shard across multiple DB servers (horizontal) while each shard server may be vertically scaled</li>
+</ul>
+</li>
+</ul>
+<p>Key idea:</p>
+<ul>
+<li>vertical scaling is often the fastest early-stage solution</li>
+<li>horizontal scaling is usually the long-term strategy for large-scale systems</li>
+</ul>
+<h1 id="concurrency-vs-parallelism">Concurrency vs Parallelism</h1>
+<h2 id="definition-1">Definition</h2>
+<ul>
+<li><strong>Concurrency</strong> is about <strong>managing multiple tasks</strong> so that the system makes progress on more than one task within the same time period (tasks overlap in time).</li>
+<li><strong>Parallelism</strong> is about <strong>executing multiple tasks at the exact same time</strong> (simultaneously) using multiple cores/CPUs.</li>
+<li>Simplest mental model:
+<ul>
+<li><strong>Concurrency</strong> = <em>dealing with many things at once</em> (interleaving)</li>
+<li><strong>Parallelism</strong> = <em>doing many things at once</em> (simultaneous execution)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="what-is-concurrency">1) What is concurrency?</h2>
+<ul>
+<li><strong>Concurrency</strong> means an application is making progress on <strong>more than one task</strong> at the same time period.</li>
+<li>On a <strong>single-core CPU</strong>, only one task runs at any instant, but concurrency is achieved by <strong>rapidly switching</strong> between tasks.</li>
+<li>Example:
+<ul>
+<li>playing music while writing code</li>
+<li>CPU alternates between tasks fast enough that it feels simultaneous</li>
+</ul>
+</li>
+</ul>
+<h3 id="how-concurrency-works-context-switching">How concurrency works (context switching)</h3>
+<ul>
+<li>The OS/CPU switches between threads/processes:</li>
+</ul>
+<ol>
+<li><strong>Context saving</strong>
+<ul>
+<li>save current task state (registers, program counter, stack pointers) to memory</li>
+</ul>
+</li>
+<li><strong>Context loading</strong>
+<ul>
+<li>load the next task state</li>
+</ul>
+</li>
+<li><strong>Rapid switching</strong>
+<ul>
+<li>repeat many times per second → tasks appear simultaneous</li>
+</ul>
+</li>
+</ol>
+<h3 id="why-concurrency-is-useful">Why concurrency is useful</h3>
+<ul>
+<li>Goal: maximize CPU utilization and responsiveness by reducing idle time.</li>
+<li>Particularly useful when tasks are <strong>I/O-bound</strong>:
+<ul>
+<li>while one task waits on I/O (disk/network/DB), CPU can run another task</li>
+</ul>
+</li>
+</ul>
+<h3 id="cost-of-context-switching">Cost of context switching</h3>
+<ul>
+<li>Every switch has overhead:
+<ul>
+<li>saving/restoring state costs CPU cycles</li>
+<li>too much switching reduces throughput (CPU spends time switching instead of doing work)</li>
+</ul>
+</li>
+</ul>
+<h3 id="real-world-examples-of-concurrency">Real-world examples of concurrency</h3>
+<ol>
+<li><strong>Web browsers</strong>
+<ul>
+<li>render pages, fetch resources, handle UI events concurrently</li>
+</ul>
+</li>
+<li><strong>Web servers</strong>
+<ul>
+<li>handle multiple client requests concurrently using threads or async I/O</li>
+</ul>
+</li>
+<li><strong>Chat applications</strong>
+<ul>
+<li>receive messages, update UI, send outgoing messages concurrently</li>
+</ul>
+</li>
+<li><strong>Video games</strong>
+<ul>
+<li>input handling, rendering, physics, audio run concurrently</li>
+</ul>
+</li>
+</ol>
+<h3 id="code-example-java-threads--concurrency">Code example (Java threads = concurrency)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">Task</span> <span class="token keyword">implements</span> <span class="token class-name">Runnable</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> String taskName<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token function">Task</span><span class="token punctuation">(</span>String taskName<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>taskName <span class="token operator">=</span> taskName<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">run</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">for</span> <span class="token punctuation">(</span><span class="token keyword">int</span> i <span class="token operator">=</span> <span class="token number">1</span><span class="token punctuation">;</span> i <span class="token operator">&lt;=</span> <span class="token number">5</span><span class="token punctuation">;</span> i<span class="token operator">++</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span>taskName <span class="token operator">+</span> <span class="token string">" - Step "</span> <span class="token operator">+</span> i<span class="token punctuation">)</span><span class="token punctuation">;</span>
+      <span class="token keyword">try</span> <span class="token punctuation">{</span>
+        Thread<span class="token punctuation">.</span><span class="token function">sleep</span><span class="token punctuation">(</span><span class="token number">500</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// Simulate I/O or computation</span>
+      <span class="token punctuation">}</span> <span class="token keyword">catch</span> <span class="token punctuation">(</span><span class="token class-name">InterruptedException</span> e<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span>taskName <span class="token operator">+</span> <span class="token string">" interrupted."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+      <span class="token punctuation">}</span>
+    <span class="token punctuation">}</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">Main</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">static</span> <span class="token keyword">void</span> <span class="token function">main</span><span class="token punctuation">(</span>String<span class="token punctuation">[</span><span class="token punctuation">]</span> args<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    Thread task1 <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Thread</span><span class="token punctuation">(</span><span class="token keyword">new</span> <span class="token class-name">Task</span><span class="token punctuation">(</span><span class="token string">"Task A"</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    Thread task2 <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Thread</span><span class="token punctuation">(</span><span class="token keyword">new</span> <span class="token class-name">Task</span><span class="token punctuation">(</span><span class="token string">"Task B"</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    Thread task3 <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Thread</span><span class="token punctuation">(</span><span class="token keyword">new</span> <span class="token class-name">Task</span><span class="token punctuation">(</span><span class="token string">"Task C"</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    task1<span class="token punctuation">.</span><span class="token function">start</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    task2<span class="token punctuation">.</span><span class="token function">start</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    task3<span class="token punctuation">.</span><span class="token function">start</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<ul>
+<li>Output is typically <strong>interleaved</strong>, because the CPU schedules threads over time.</li>
+</ul>
+<hr>
+<h2 id="what-is-parallelism">2) What is parallelism?</h2>
+<ul>
+<li><strong>Parallelism</strong> means multiple tasks (or subtasks) are executed <strong>simultaneously</strong>.</li>
+<li>Requires:
+<ul>
+<li>multiple CPU cores/CPUs (or GPUs)</li>
+<li>multiple threads/processes that can run at the same time on different cores</li>
+</ul>
+</li>
+</ul>
+<h3 id="how-parallelism-works">How parallelism works</h3>
+<ol>
+<li><strong>Task division</strong>
+<ul>
+<li>break a problem into independent sub-tasks</li>
+</ul>
+</li>
+<li><strong>Task assignment</strong>
+<ul>
+<li>distribute sub-tasks across cores</li>
+</ul>
+</li>
+<li><strong>Simultaneous execution</strong>
+<ul>
+<li>each core processes its part at the same time</li>
+</ul>
+</li>
+<li><strong>Result aggregation</strong>
+<ul>
+<li>combine sub-results into the final output</li>
+</ul>
+</li>
+</ol>
+<h3 id="real-world-examples-of-parallelism">Real-world examples of parallelism</h3>
+<ol>
+<li><strong>Machine learning training</strong>
+<ul>
+<li>batches processed across multiple GPUs/cores</li>
+</ul>
+</li>
+<li><strong>Video rendering</strong>
+<ul>
+<li>frames rendered independently in parallel</li>
+</ul>
+</li>
+<li><strong>Web crawlers</strong>
+<ul>
+<li>URL list split and fetched in parallel</li>
+</ul>
+</li>
+<li><strong>Big data processing</strong>
+<ul>
+<li>Spark distributes work across cluster nodes/cores</li>
+</ul>
+</li>
+<li><strong>Scientific simulations</strong>
+<ul>
+<li>heavy computation split across many cores</li>
+</ul>
+</li>
+</ol>
+<h3 id="code-example-java-forkjoinpool--parallelism">Code example (Java ForkJoinPool = parallelism)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">import</span> java<span class="token punctuation">.</span>util<span class="token punctuation">.</span>concurrent<span class="token punctuation">.</span>RecursiveTask<span class="token punctuation">;</span>
+<span class="token keyword">import</span> java<span class="token punctuation">.</span>util<span class="token punctuation">.</span>concurrent<span class="token punctuation">.</span>ForkJoinPool<span class="token punctuation">;</span>
+
+<span class="token keyword">class</span> <span class="token class-name">ParallelSum</span> <span class="token keyword">extends</span> <span class="token class-name">RecursiveTask</span><span class="token operator">&lt;</span>Integer<span class="token operator">&gt;</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">int</span><span class="token punctuation">[</span><span class="token punctuation">]</span> numbers<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">int</span> start<span class="token punctuation">,</span> end<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">static</span> <span class="token keyword">final</span> <span class="token keyword">int</span> THRESHOLD <span class="token operator">=</span> <span class="token number">10</span><span class="token punctuation">;</span>
+
+  <span class="token function">ParallelSum</span><span class="token punctuation">(</span><span class="token keyword">int</span><span class="token punctuation">[</span><span class="token punctuation">]</span> numbers<span class="token punctuation">,</span> <span class="token keyword">int</span> start<span class="token punctuation">,</span> <span class="token keyword">int</span> end<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>numbers <span class="token operator">=</span> numbers<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>start <span class="token operator">=</span> start<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>end <span class="token operator">=</span> end<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">protected</span> Integer <span class="token function">compute</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>end <span class="token operator">-</span> start <span class="token operator">&lt;=</span> THRESHOLD<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      <span class="token keyword">int</span> sum <span class="token operator">=</span> <span class="token number">0</span><span class="token punctuation">;</span>
+      <span class="token keyword">for</span> <span class="token punctuation">(</span><span class="token keyword">int</span> i <span class="token operator">=</span> start<span class="token punctuation">;</span> i <span class="token operator">&lt;</span> end<span class="token punctuation">;</span> i<span class="token operator">++</span><span class="token punctuation">)</span> sum <span class="token operator">+=</span> numbers<span class="token punctuation">[</span>i<span class="token punctuation">]</span><span class="token punctuation">;</span>
+      <span class="token keyword">return</span> sum<span class="token punctuation">;</span>
+    <span class="token punctuation">}</span> <span class="token keyword">else</span> <span class="token punctuation">{</span>
+      <span class="token keyword">int</span> mid <span class="token operator">=</span> <span class="token punctuation">(</span>start <span class="token operator">+</span> end<span class="token punctuation">)</span> <span class="token operator">/</span> <span class="token number">2</span><span class="token punctuation">;</span>
+      ParallelSum leftTask <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">ParallelSum</span><span class="token punctuation">(</span>numbers<span class="token punctuation">,</span> start<span class="token punctuation">,</span> mid<span class="token punctuation">)</span><span class="token punctuation">;</span>
+      ParallelSum rightTask <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">ParallelSum</span><span class="token punctuation">(</span>numbers<span class="token punctuation">,</span> mid<span class="token punctuation">,</span> end<span class="token punctuation">)</span><span class="token punctuation">;</span>
+      leftTask<span class="token punctuation">.</span><span class="token function">fork</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// Execute left task in parallel</span>
+      <span class="token keyword">return</span> rightTask<span class="token punctuation">.</span><span class="token function">compute</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">+</span> leftTask<span class="token punctuation">.</span><span class="token function">join</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// Combine results</span>
+    <span class="token punctuation">}</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">Main</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">static</span> <span class="token keyword">void</span> <span class="token function">main</span><span class="token punctuation">(</span>String<span class="token punctuation">[</span><span class="token punctuation">]</span> args<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">int</span><span class="token punctuation">[</span><span class="token punctuation">]</span> numbers <span class="token operator">=</span> java<span class="token punctuation">.</span>util<span class="token punctuation">.</span>stream<span class="token punctuation">.</span>IntStream<span class="token punctuation">.</span><span class="token function">rangeClosed</span><span class="token punctuation">(</span><span class="token number">1</span><span class="token punctuation">,</span> <span class="token number">100</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">toArray</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    ForkJoinPool pool <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">ForkJoinPool</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">int</span> result <span class="token operator">=</span> pool<span class="token punctuation">.</span><span class="token function">invoke</span><span class="token punctuation">(</span><span class="token keyword">new</span> <span class="token class-name">ParallelSum</span><span class="token punctuation">(</span>numbers<span class="token punctuation">,</span> <span class="token number">0</span><span class="token punctuation">,</span> numbers<span class="token punctuation">.</span>length<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Sum: "</span> <span class="token operator">+</span> result<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// 5050</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<hr>
+<h2 id="concurrency-and-parallelism-combinations">3) Concurrency and parallelism combinations</h2>
+<h2 id="concurrent-not-parallel">3.1 Concurrent, not parallel</h2>
+<ul>
+<li>Multiple tasks make progress in overlapping time,</li>
+<li>but not simultaneously (e.g., single-core CPU switching tasks).</li>
+<li>Example:
+<ul>
+<li>one CPU core switching between “music” and “editor”</li>
+</ul>
+</li>
+</ul>
+<h2 id="parallel-not-concurrent">3.2 Parallel, not concurrent</h2>
+<ul>
+<li>A single task is split into subtasks that run simultaneously,</li>
+<li>but there aren’t multiple independent tasks interleaving.</li>
+<li>Example:
+<ul>
+<li>video rendering: one job split into frames processed in parallel</li>
+</ul>
+</li>
+</ul>
+<h2 id="neither-concurrent-nor-parallel">3.3 Neither concurrent nor parallel</h2>
+<ul>
+<li>Tasks run sequentially:
+<ul>
+<li>task A completes, then task B starts</li>
+</ul>
+</li>
+<li>Example:
+<ul>
+<li>single-threaded program doing one thing at a time</li>
+</ul>
+</li>
+</ul>
+<h2 id="concurrent-and-parallel">3.4 Concurrent and parallel</h2>
+<ul>
+<li>Multiple tasks make progress at the same time period,</li>
+<li>and some tasks also run simultaneously on different cores.</li>
+<li>Example:
+<ul>
+<li>multi-core system running multiple threads where:
+<ul>
+<li>some threads share a core (time-sliced concurrency)</li>
+<li>others run on separate cores (true parallelism)</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="summary">4) Summary</h2>
+
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Concurrency</th>
+<th>Parallelism</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Definition</td>
+<td>Interleaving execution to manage multiple tasks</td>
+<td>Executing tasks simultaneously</td>
+</tr>
+<tr>
+<td>Execution</td>
+<td>Context switching (often)</td>
+<td>Multiple cores/CPUs/GPUs</td>
+</tr>
+<tr>
+<td>Focus</td>
+<td>Responsiveness + resource utilization</td>
+<td>Reduce total execution time</td>
+</tr>
+<tr>
+<td>Best suited for</td>
+<td>I/O-bound workloads</td>
+<td>CPU-bound workloads</td>
+</tr>
+<tr>
+<td>Requirement</td>
+<td>Can work on single core</td>
+<td>Needs multiple cores/processors</td>
+</tr>
+<tr>
+<td>Outcome</td>
+<td>Improves perceived multitasking and throughput under waits</td>
+<td>Faster completion by doing work at the same time</td>
+</tr>
+<tr>
+<td>Analogy</td>
+<td>One chef juggling multiple dishes</td>
+<td>Multiple chefs cooking simultaneously</td>
+</tr>
+</tbody>
+</table><h1 id="push-vs-pull-architecture">Push vs Pull Architecture</h1>
+<h2 id="definition-2">Definition</h2>
+<ul>
+<li><strong>Push architecture</strong>: the <strong>server/source initiates</strong> communication and sends data to clients <strong>as soon as it’s available</strong>.</li>
+<li><strong>Pull architecture</strong>: the <strong>client initiates</strong> communication and requests data from the server <strong>when it needs it</strong>.</li>
+<li>Core difference:
+<ul>
+<li>push = producer-driven delivery</li>
+<li>pull = consumer-driven fetching</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="push-architecture">1) Push architecture</h2>
+<ul>
+<li>Data/updates are sent from a central source to clients immediately when available.</li>
+<li>The server “pushes” updates without waiting for a request.</li>
+</ul>
+<h3 id="examples">Examples</h3>
+<ul>
+<li><strong>Notification systems</strong>
+<ul>
+<li>mobile push notifications for new messages/events</li>
+</ul>
+</li>
+<li><strong>Live feeds</strong>
+<ul>
+<li>stock tickers, social media live updates</li>
+</ul>
+</li>
+<li><strong>Streaming services</strong>
+<ul>
+<li>continuous delivery of audio/video content</li>
+</ul>
+</li>
+</ul>
+<h3 id="advantages">Advantages</h3>
+<ul>
+<li><strong>Timely updates</strong>
+<ul>
+<li>clients receive new information immediately (good for real-time)</li>
+</ul>
+</li>
+<li><strong>Reduced latency</strong>
+<ul>
+<li>minimal delay between data generation and delivery</li>
+</ul>
+</li>
+<li><strong>Efficient resource utilization (when updates are frequent/unpredictable)</strong>
+<ul>
+<li>avoids frequent polling that wastes traffic and server work</li>
+</ul>
+</li>
+</ul>
+<h3 id="disadvantages">Disadvantages</h3>
+<ul>
+<li><strong>Scalability challenges</strong>
+<ul>
+<li>server must maintain many concurrent client connections/subscriptions</li>
+</ul>
+</li>
+<li><strong>Complex implementation</strong>
+<ul>
+<li>requires real-time infrastructure (connection management, retries, fanout, backpressure)</li>
+</ul>
+</li>
+<li><strong>Network dependency</strong>
+<ul>
+<li>needs stable connectivity; unreliable networks can cause missed/delayed pushes</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="pull-architecture">2) Pull architecture</h2>
+<ul>
+<li>Clients request data from the server when they need it.</li>
+<li>The client “pulls” updates on-demand or via polling.</li>
+</ul>
+<h3 id="examples-1">Examples</h3>
+<ul>
+<li><strong>Web browsing</strong>
+<ul>
+<li>browser requests pages/resources when needed</li>
+</ul>
+</li>
+<li><strong>APIs</strong>
+<ul>
+<li>REST APIs: client requests data explicitly</li>
+</ul>
+</li>
+<li><strong>Database queries</strong>
+<ul>
+<li>app queries database for required records</li>
+</ul>
+</li>
+</ul>
+<h3 id="advantages-1">Advantages</h3>
+<ul>
+<li><strong>Scalability</strong>
+<ul>
+<li>clients control request frequency; server doesn’t maintain long-lived connections for everyone</li>
+</ul>
+</li>
+<li><strong>Simpler implementation</strong>
+<ul>
+<li>standard request/response model is easier to build and operate</li>
+</ul>
+</li>
+<li><strong>Client control</strong>
+<ul>
+<li>clients decide when and what to fetch, reducing unnecessary delivery</li>
+</ul>
+</li>
+</ul>
+<h3 id="disadvantages-1">Disadvantages</h3>
+<ul>
+<li><strong>Higher latency</strong>
+<ul>
+<li>clients may wait until next poll or next request opportunity</li>
+</ul>
+</li>
+<li><strong>Increased traffic</strong>
+<ul>
+<li>frequent polling can create unnecessary network/server load</li>
+</ul>
+</li>
+<li><strong>Stale data</strong>
+<ul>
+<li>clients can be out-of-date between polling intervals</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="when-to-use-each-approach">3) When to use each approach</h2>
+<h2 id="choose-push-architecture-when">3.1 Choose push architecture when</h2>
+<ul>
+<li>building <strong>real-time / near-real-time</strong> systems
+<ul>
+<li>live dashboards, instant messaging</li>
+</ul>
+</li>
+<li>data is <strong>time-sensitive</strong>
+<ul>
+<li>stock prices, emergency alerts</li>
+</ul>
+</li>
+<li>updates arrive at <strong>unpredictable intervals</strong></li>
+<li>bandwidth efficiency matters and you want to <strong>avoid polling waste</strong></li>
+</ul>
+<h2 id="choose-pull-architecture-when">3.2 Choose pull architecture when</h2>
+<ul>
+<li>systems can tolerate some delay in updates</li>
+<li>data sources are stable/predictable</li>
+<li>receivers need control over ingestion rate (client-controlled fetching)</li>
+<li>network is unreliable and you prefer retryable request/response over continuous delivery</li>
+</ul>
+<hr>
+<h2 id="hybrid-patterns-common-in-real-systems">4) Hybrid patterns (common in real systems)</h2>
+<ul>
+<li><strong>Long polling</strong>
+<ul>
+<li>client initiates request and server holds it until data is available</li>
+</ul>
+</li>
+<li><strong>Server-Sent Events (SSE)</strong>
+<ul>
+<li>server pushes one-way updates over an HTTP connection</li>
+</ul>
+</li>
+<li><strong>WebSockets</strong>
+<ul>
+<li>full-duplex communication over one persistent TCP connection</li>
+</ul>
+</li>
+<li><strong>Pub/Sub with pull</strong>
+<ul>
+<li>push for real-time events, but clients can pull historical/backfill data when needed</li>
+</ul>
+</li>
+</ul>
+<h1 id="long-polling-vs-websockets-real-time-updates">Long Polling vs WebSockets (real-time updates)</h1>
+<p>Both solve the same problem: <strong>getting updates from server → client without the user refreshing</strong>. They differ mainly in <strong>connection model</strong> and <strong>efficiency</strong>.</p>
+<hr>
+<h2 id="why-normal-http-polling-is-not-enough">1) Why normal HTTP polling is not enough</h2>
+<p>Classic HTTP is <strong>request → response → close</strong>.<br>
+So the <strong>server can’t push</strong> updates on its own; the client must keep asking.</p>
+<hr>
+<h2 id="long-polling-http-“hold-the-request”">2) Long Polling (HTTP “hold the request”)</h2>
+<p><strong>Idea:</strong> The client sends an HTTP request, and the server <strong>keeps it open</strong> until there is data (or a timeout). After the response, the client <strong>immediately sends another request</strong>.</p>
+<p><strong>Flow</strong></p>
+<ol>
+<li>Client: <code>GET /updates</code></li>
+<li>Server: waits until it has an update (or hits timeout)</li>
+<li>Server: returns update (or empty)</li>
+<li>Client: repeats step 1</li>
+</ol>
+<p><strong>Pros</strong></p>
+<ul>
+<li>Easy to implement using standard HTTP</li>
+<li>Works well through most proxies/firewalls (it’s just HTTP)</li>
+<li>Good when updates are <strong>infrequent</strong></li>
+</ul>
+<p><strong>Cons</strong></p>
+<ul>
+<li>More overhead: repeated HTTP requests + headers</li>
+<li>After every message, the client must reconnect (extra latency + CPU)</li>
+<li>Many “hanging” requests can consume server resources at scale</li>
+</ul>
+<p><strong>Best for</strong></p>
+<ul>
+<li>Near-real-time notifications</li>
+<li>Simple chat/comments where slight delay is acceptable</li>
+<li>Environments where WebSockets are not feasible</li>
+</ul>
+<hr>
+<h2 id="websockets-persistent-full-duplex">3) WebSockets (persistent, full-duplex)</h2>
+<p><strong>Idea:</strong> Start with an HTTP request, then <strong>upgrade</strong> to a WebSocket connection and keep a <strong>single TCP connection open</strong>. Both sides can send messages anytime.</p>
+<p><strong>Flow</strong></p>
+<ol>
+<li>Client sends HTTP request with <code>Upgrade: websocket</code></li>
+<li>Server accepts and upgrades</li>
+<li>Persistent connection stays open</li>
+<li>Bidirectional messages flow in real time</li>
+</ol>
+<p><strong>Pros</strong></p>
+<ul>
+<li>Very low latency (no repeated handshakes)</li>
+<li>Efficient for frequent updates (less overhead per message)</li>
+<li>Supports true <strong>two-way</strong> communication naturally</li>
+</ul>
+<p><strong>Cons</strong></p>
+<ul>
+<li>More moving parts (connection lifecycle, reconnection, heartbeats, scaling)</li>
+<li>Some networks/proxies can block/limit WebSockets</li>
+<li>Large numbers of concurrent connections need careful server design</li>
+</ul>
+<p><strong>Best for</strong></p>
+<ul>
+<li>Live chat, collaboration (Google Docs-style)</li>
+<li>Multiplayer games</li>
+<li>Live dashboards/market data with frequent updates</li>
+</ul>
+<hr>
+<h2 id="quick-decision-rule">4) Quick decision rule</h2>
+<ul>
+<li>
+<p>Choose <strong>Long Polling</strong> if:</p>
+<ul>
+<li>Updates are <strong>occasional</strong></li>
+<li>You want simplest HTTP-based implementation</li>
+<li>You need maximum compatibility with restrictive networks</li>
+</ul>
+</li>
+<li>
+<p>Choose <strong>WebSockets</strong> if:</p>
+<ul>
+<li>Updates are <strong>frequent</strong> or need <strong>sub-second latency</strong></li>
+<li>You need <strong>bidirectional</strong> messaging</li>
+<li>You expect many real-time interactions per client session</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="alternatives-when-neither-is-ideal">5) Alternatives (when neither is ideal)</h2>
+<ul>
+<li><strong>SSE (Server-Sent Events):</strong> server → client only, over HTTP; simpler than WebSockets for one-way streams.</li>
+<li><strong><a href="http://Socket.io">Socket.io</a>:</strong> abstraction that uses WebSockets when possible and falls back to long polling.</li>
+<li><strong>MQTT:</strong> pub/sub messaging common in IoT.</li>
+</ul>
+<hr>
+<h1 id="strong-vs-eventual-consistency">Strong vs Eventual Consistency</h1>
+<h2 id="context-consistency-in-distributed-systems">Context: Consistency in distributed systems</h2>
+<ul>
+<li>Modern systems replicate data across nodes/regions for <strong>availability</strong>, <strong>fault tolerance</strong>, and <strong>low latency</strong>.</li>
+<li>Replication introduces <strong>replication lag</strong>: after a write on one node, other replicas may temporarily serve older data.</li>
+<li><strong>Consistency model</strong> defines:
+<ul>
+<li><strong>When</strong> an update becomes visible</li>
+<li><strong>Where</strong> it becomes visible (which replicas/clients)</li>
+<li><strong>In what order</strong> operations are observed</li>
+</ul>
+</li>
+<li>Core question: <strong>“If I write data, when (and under what conditions) will others (or I) read that new value?”</strong></li>
+</ul>
+<hr>
+<h2 id="strong-consistency">1) Strong Consistency</h2>
+<h3 id="definition-3">Definition</h3>
+<ul>
+<li>After a write is <strong>successfully completed</strong>, <strong>any read anywhere</strong> returns that write (or newer).</li>
+<li>System behaves like a <strong>single globally synchronized copy</strong>; operations appear in a <strong>single global order</strong>.</li>
+</ul>
+<h3 id="how-it’s-achieved-typical">How it’s achieved (typical)</h3>
+<ul>
+<li>Client sends write → leader/primary coordinates</li>
+<li>Write is propagated to replicas</li>
+<li>Replicas ack after applying</li>
+<li>Write is confirmed only after <strong>all or enough replicas</strong> ack (often quorum)</li>
+<li>Often implemented via <strong>consensus</strong> (e.g., <strong>Paxos</strong>, <strong>Raft</strong>) to agree on ordering</li>
+</ul>
+<h3 id="pros">Pros</h3>
+<ul>
+<li><strong>Simpler app logic</strong> (no stale-read handling, minimal conflict handling)</li>
+<li><strong>Predictable behavior</strong></li>
+<li><strong>High integrity/correctness</strong></li>
+</ul>
+<h3 id="cons">Cons</h3>
+<ul>
+<li><strong>Higher latency</strong> (coordination, cross-region cost)</li>
+<li><strong>Reduced availability</strong> under failures/partitions (may reject ops to stay consistent) — CAP tradeoff</li>
+<li><strong>Operational complexity</strong> (coordination protocols)</li>
+</ul>
+<h3 id="use-cases">Use cases</h3>
+<ul>
+<li><strong>Banking/financial</strong> balances &amp; transactions</li>
+<li><strong>Inventory</strong> (prevent oversell)</li>
+<li><strong>Distributed locking</strong></li>
+<li><strong>Uniqueness guarantees</strong> (no duplicate IDs)</li>
+</ul>
+<hr>
+<h2 id="eventual-consistency">2) Eventual Consistency</h2>
+<h3 id="definition-4">Definition</h3>
+<ul>
+<li>If no new writes occur, <strong>all replicas will converge</strong> to the same value <strong>eventually</strong>.</li>
+<li>During convergence, replicas may serve <strong>stale</strong> data; no bound on how quickly it converges.</li>
+</ul>
+<h3 id="how-it-works-typical">How it works (typical)</h3>
+<ul>
+<li>Node accepts write and <strong>acknowledges immediately</strong></li>
+<li>Replication to other replicas happens <strong>asynchronously</strong></li>
+<li>Reads from other replicas may be stale until propagation completes</li>
+</ul>
+<h3 id="pros-1">Pros</h3>
+<ul>
+<li><strong>Low latency</strong> writes</li>
+<li><strong>High availability</strong> (nodes can operate during partitions)</li>
+<li><strong>Scales well</strong> globally / high-throughput systems</li>
+</ul>
+<h3 id="cons-1">Cons</h3>
+<ul>
+<li><strong>Temporary staleness</strong></li>
+<li><strong>Higher app complexity</strong> (handle stale reads, retries, idempotency)</li>
+<li><strong>Conflicts possible</strong> with concurrent writes → needs resolution:
+<ul>
+<li><strong>Last Write Wins (LWW)</strong></li>
+<li><strong>CRDTs</strong></li>
+<li><strong>Custom merge logic</strong></li>
+</ul>
+</li>
+</ul>
+<h3 id="use-cases-1">Use cases</h3>
+<ul>
+<li>Social metrics: <strong>likes/views/shares</strong></li>
+<li><strong>Analytics</strong> counters/events</li>
+<li><strong>Recommendations</strong></li>
+<li><strong>DNS</strong> (multi-layer caching, propagation delay acceptable)</li>
+<li><strong>CDNs</strong> (gradual propagation of assets/config)</li>
+<li><strong>Shopping carts</strong> (often eventual + merge/resolve semantics)</li>
+</ul>
+<hr>
+<h2 id="variations--client-centric-guarantees-within-eventual-systems">3) Variations / Client-centric guarantees (within eventual systems)</h2>
+<ul>
+<li><strong>Causal consistency</strong>: if A causes B, everyone sees A before B
+<ul>
+<li>Example: replies appear after the comment they respond to</li>
+</ul>
+</li>
+<li><strong>Read-your-writes</strong>: after I write, my subsequent reads reflect it
+<ul>
+<li>Example: I update bio; I see it immediately</li>
+</ul>
+</li>
+<li><strong>Monotonic reads</strong>: once I’ve seen a version, I won’t see older later
+<ul>
+<li>Example: like count doesn’t go backwards for me</li>
+</ul>
+</li>
+<li><strong>Monotonic writes</strong>: my writes apply in the order I issued them
+<ul>
+<li>Example: “Hello” then “World” appears in that order</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="choosing-the-right-model-decision-factors">4) Choosing the right model (decision factors)</h2>
+<ol>
+<li><strong>Data criticality</strong>
+<ul>
+<li>correctness required → strong</li>
+<li>tolerates brief mismatch → eventual</li>
+</ul>
+</li>
+<li><strong>User experience expectations</strong>
+<ul>
+<li>eventual often paired with optimistic UI / “syncing” indicators</li>
+</ul>
+</li>
+<li><strong>Latency requirements</strong>
+<ul>
+<li>strong adds coordination latency; eventual is faster</li>
+</ul>
+</li>
+<li><strong>Availability needs (partitions/failures)</strong>
+<ul>
+<li>strong may reject ops; eventual keeps serving</li>
+</ul>
+</li>
+<li><strong>Scalability</strong>
+<ul>
+<li>eventual scales easier for global/read-heavy systems</li>
+<li>strong limited by coordination overhead</li>
+</ul>
+</li>
+<li><strong>Engineering complexity</strong>
+<ul>
+<li>strong: infra complexity</li>
+<li>eventual: application conflict/staleness complexity</li>
+</ul>
+</li>
+<li><strong>Conflict resolution strategy</strong> (required for eventual with concurrent writes)
+<ul>
+<li>LWW / CRDT / domain-specific merges</li>
+</ul>
+</li>
+</ol>
+</div>
+</body>
+
+</html>

@@ -1,0 +1,856 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Communication Patterns (realtime)</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="long-polling">Long Polling</h1>
+<ul>
+<li><strong>Problem</strong>: HTTP request/response closes immediately. If an event happens right after the response, the client won’t know until the next request.</li>
+<li><strong>Short polling</strong> (ask every N seconds) trades off:
+<ul>
+<li>frequent polling → huge server load + mostly empty responses</li>
+<li>infrequent polling → noticeable delay</li>
+</ul>
+</li>
+<li><strong>Long polling</strong>: client asks once, server <strong>waits</strong> until it has data (or times out), then client immediately reconnects.</li>
+</ul>
+<h2 id="what-is-long-polling">What is Long Polling?</h2>
+<ul>
+<li>Client sends request like “any updates since X?”</li>
+<li>Server holds the connection open until:
+<ol>
+<li>new data arrives, or</li>
+<li>timeout (e.g., 30–60s), or</li>
+<li>connection drops</li>
+</ol>
+</li>
+<li>After response, client sends the next request right away → continuous loop that feels like “server push” over HTTP.</li>
+</ul>
+<h2 id="long-polling-vs-short-polling-intuition">Long Polling vs Short Polling (intuition)</h2>
+<ul>
+<li>Short polling (5s): many requests, most empty, 0–5s update latency (avg ~2.5s).</li>
+<li>Long polling: 1–2 requests in 30s, near-instant delivery, load proportional to actual events.</li>
+</ul>
+<h2 id="how-long-polling-works-3-phases">How long polling works (3 phases)</h2>
+<h3 id="phase-1-client-request">Phase 1: client request</h3>
+<ul>
+<li>Example:</li>
+</ul>
+<pre class=" language-http"><code class="prism  language-http">GET /api/notifications?since=1704067200
+<span class="token header-name keyword">Accept:</span> application/json
+</code></pre>
+<ul>
+<li><code>since</code> (or lastEventId) prevents missing events and avoids duplicates.</li>
+</ul>
+<h3 id="phase-2-server-holds-the-connection">Phase 2: server holds the connection</h3>
+<ul>
+<li>Server checks for data:
+<ul>
+<li>if data exists → respond immediately</li>
+<li>else → keep request open and “wait”</li>
+</ul>
+</li>
+<li>Server returns either:
+<ul>
+<li><strong>data response</strong> when an event arrives</li>
+<li><strong>empty response</strong> on timeout to signal the client to reconnect</li>
+</ul>
+</li>
+</ul>
+<h3 id="phase-3-response--reconnect-loop">Phase 3: response + reconnect loop</h3>
+<ul>
+<li>Client receives response (data or timeout) and immediately issues the next request.</li>
+</ul>
+<h2 id="implementation-patterns">Implementation patterns</h2>
+<h3 id="client-side-must-handle-3-outcomes">Client side (must handle 3 outcomes)</h3>
+<ul>
+<li><strong>data received</strong> → process + update lastEventId</li>
+<li><strong>timeout/empty</strong> → reconnect immediately</li>
+<li><strong>error</strong> → retry with backoff (avoid hammering)</li>
+</ul>
+<h3 id="server-side-must-be-event-driven">Server side (must be event-driven)</h3>
+<ul>
+<li>Don’t do thread-per-request busy waiting.</li>
+<li>Typical pattern:
+<ol>
+<li>check DB/cache for “already available” updates</li>
+<li>if none, <strong>subscribe</strong> to an event source (Redis pub/sub, message bus)</li>
+<li>park the handler (no CPU) until event/timeout</li>
+<li>on event: respond, unsubscribe/cleanup</li>
+</ol>
+</li>
+</ul>
+<h2 id="handling-challenges-what-breaks-in-production">Handling challenges (what breaks in production)</h2>
+<ol>
+<li><strong>Connection limits</strong></li>
+</ol>
+<ul>
+<li>Long polling holds many open connections → can hit file descriptor/connection limits.</li>
+<li>Solution: async/event-driven servers (Node/Go/async frameworks). Avoid thread-per-request models.</li>
+</ul>
+<ol start="2">
+<li><strong>Load balancer / proxy timeouts</strong></li>
+</ol>
+<ul>
+<li>Proxies may close idle connections sooner than your long-poll timeout.</li>
+<li>Solution: configure timeouts &gt; long-poll timeout (e.g., Nginx <code>proxy_read_timeout 60s</code>).</li>
+</ul>
+<ol start="3">
+<li><strong>Message ordering / missing events during reconnect</strong></li>
+</ol>
+<ul>
+<li>There’s a small gap between response and next request.</li>
+<li>Solution: use <strong>event IDs/timestamps</strong>:
+<ul>
+<li>client sends last seen ID (<code>since</code>)</li>
+<li>server returns all events after that ID</li>
+</ul>
+</li>
+</ul>
+<ol start="4">
+<li><strong>Thundering herd reconnect</strong></li>
+</ol>
+<ul>
+<li>After restart/network blip, many clients reconnect at once.</li>
+<li>Solution: exponential backoff + <strong>jitter</strong> on reconnect.</li>
+</ul>
+<ol start="5">
+<li><strong>Mobile/unreliable networks</strong></li>
+</ol>
+<ul>
+<li>Connections drop often; client may wait forever.</li>
+<li>Solution: client-side timeout (slightly less than server) + reconnect logic.</li>
+</ul>
+<h2 id="when-to-use-long-polling-vs-alternatives">When to use long polling (vs alternatives)</h2>
+<ul>
+<li>Good for:
+<ul>
+<li>notifications, activity feeds, job status updates</li>
+<li>moderate-frequency server→client updates</li>
+<li>environments where WebSockets may be blocked by proxies</li>
+</ul>
+</li>
+<li>Prefer alternatives when:
+<ul>
+<li><strong>WebSockets</strong>: high-frequency + <strong>bidirectional</strong> communication</li>
+<li><strong>SSE</strong>: one-way server push and browser support is reliable</li>
+<li><strong>Short polling</strong>: simplest, delays acceptable</li>
+</ul>
+</li>
+</ul>
+<h2 id="key-takeaways">Key takeaways</h2>
+<ul>
+<li>Long polling = “hold until data, then reconnect” → fewer empty responses + near real-time updates over HTTP.</li>
+<li>Requires event-driven server design + careful handling of timeouts, reconnect storms, and ordering.</li>
+</ul>
+<h1 id="websockets">WebSockets</h1>
+<ul>
+<li><strong>WebSocket</strong>: protocol for <strong>real-time</strong>, <strong>full-duplex (two-way)</strong> communication between client and server over a <strong>single persistent TCP connection</strong>.</li>
+<li>Unlike HTTP request/response, after connection setup <strong>either side can send messages anytime</strong>.</li>
+</ul>
+<h2 id="how-websockets-work">1) How WebSockets work</h2>
+<h3 id="step-1-http-upgrade-handshake">Step 1: HTTP Upgrade handshake</h3>
+<p>Client sends normal HTTP request with upgrade headers:</p>
+<pre class=" language-http"><code class="prism  language-http">GET /chat HTTP/1.1
+<span class="token header-name keyword">Host:</span> server.example.com
+<span class="token header-name keyword">Upgrade:</span> websocket
+<span class="token header-name keyword">Connection:</span> Upgrade
+<span class="token header-name keyword">Sec-WebSocket-Key:</span> &lt;random&gt;
+<span class="token header-name keyword">Sec-WebSocket-Version:</span> 13
+<span class="token header-name keyword">Origin:</span> http://example.com
+</code></pre>
+<p>Server accepts and switches protocols:</p>
+<pre class=" language-http"><code class="prism  language-http"><span class="token response-status">HTTP/1.1 <span class="token property">101 Switching Protocols</span></span>
+<span class="token header-name keyword">Upgrade:</span> websocket
+<span class="token header-name keyword">Connection:</span> Upgrade
+<span class="token header-name keyword">Sec-WebSocket-Accept:</span> &lt;derived&gt;
+</code></pre>
+<h3 id="step-2-persistent-connection">Step 2: Persistent connection</h3>
+<ul>
+<li>After <code>101</code>, the TCP connection stays open until explicitly closed.</li>
+</ul>
+<h3 id="step-3-data-transfer-frames">Step 3: Data transfer (frames)</h3>
+<ul>
+<li>Data is exchanged as <strong>WebSocket frames</strong> (small overhead; header can be as low as ~2 bytes).</li>
+<li>Both client and server can <strong>push</strong> messages without waiting for a request.</li>
+</ul>
+<h3 id="step-4-closure">Step 4: Closure</h3>
+<ul>
+<li>Either side can send a <strong>close frame</strong> (often includes a reason code) and terminate the connection cleanly.</li>
+</ul>
+<h2 id="why-websockets-are-used">2) Why WebSockets are used</h2>
+<ul>
+<li><strong>Real-time updates</strong> (instant push)</li>
+<li><strong>Low latency</strong> (no repeated request setup)</li>
+<li><strong>Efficient</strong> vs polling/long-polling (less wasted traffic)</li>
+<li><strong>Bidirectional</strong> interaction (client-&gt;server and server-&gt;client)</li>
+<li><strong>Lower overhead</strong> after handshake (compared to HTTP headers every time)</li>
+</ul>
+<h2 id="websockets-vs-http--polling--long-polling">3) WebSockets vs HTTP / Polling / Long Polling</h2>
+<ul>
+<li><strong>HTTP</strong>
+<ul>
+<li>stateless request/response; connection often closed</li>
+<li>server cannot push without client initiating</li>
+</ul>
+</li>
+<li><strong>Polling</strong>
+<ul>
+<li>client asks every N seconds; many empty responses; higher load + added delay</li>
+</ul>
+</li>
+<li><strong>Long polling</strong>
+<ul>
+<li>server holds request until data/timeout; near-real-time but still repeated HTTP requests + reconnection overhead</li>
+</ul>
+</li>
+<li><strong>WebSockets</strong>
+<ul>
+<li>one persistent channel; true two-way messaging; best for high-frequency real-time</li>
+</ul>
+</li>
+</ul>
+<h2 id="challenges-and-considerations">4) Challenges and considerations</h2>
+<ul>
+<li><strong>Proxy/firewall support</strong>: some networks block or mishandle WebSockets → need fallback (long polling/SSE).</li>
+<li><strong>Scalability</strong>:
+<ul>
+<li>many concurrent open connections; requires event-driven servers and careful capacity planning.</li>
+<li>load balancing needs to keep connections stable; often use sticky routing or shared pub/sub for fanout.</li>
+</ul>
+</li>
+<li><strong>Reliability</strong>:
+<ul>
+<li>connections drop; implement <strong>reconnect</strong> + <strong>heartbeat ping/pong</strong> to detect dead peers.</li>
+</ul>
+</li>
+<li><strong>Security</strong>:
+<ul>
+<li>use <strong>wss:// (TLS)</strong>, authenticate on connect, validate messages.</li>
+<li>risks: cross-site WebSocket hijacking, abuse/DDoS → rate limits, auth checks, input validation.</li>
+</ul>
+</li>
+</ul>
+<h2 id="where-websockets-are-used">5) Where WebSockets are used</h2>
+<ul>
+<li>Real-time collaboration (docs/whiteboards)</li>
+<li>Chat (Slack-like)</li>
+<li>Live notifications</li>
+<li>Multiplayer games (state updates)</li>
+<li>Market data feeds (streaming prices)</li>
+<li>IoT command/control + telemetry</li>
+<li>Live stream side-features (chat/viewer counts)</li>
+</ul>
+<h2 id="implementation-minimal-example">6) Implementation (minimal example)</h2>
+<h3 id="server-node.js-ws">Server (Node.js <code>ws</code>)</h3>
+<pre class=" language-js"><code class="prism  language-js"><span class="token keyword">const</span> WebSocket <span class="token operator">=</span> <span class="token function">require</span><span class="token punctuation">(</span><span class="token string">'ws'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">const</span> server <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">WebSocket<span class="token punctuation">.</span>Server</span><span class="token punctuation">(</span><span class="token punctuation">{</span> port<span class="token punctuation">:</span> <span class="token number">8080</span> <span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+server<span class="token punctuation">.</span><span class="token function">on</span><span class="token punctuation">(</span><span class="token string">'connection'</span><span class="token punctuation">,</span> socket <span class="token operator">=&gt;</span> <span class="token punctuation">{</span>
+  socket<span class="token punctuation">.</span><span class="token function">send</span><span class="token punctuation">(</span><span class="token string">'Hello from server'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+  socket<span class="token punctuation">.</span><span class="token function">on</span><span class="token punctuation">(</span><span class="token string">'message'</span><span class="token punctuation">,</span> msg <span class="token operator">=&gt;</span> <span class="token punctuation">{</span>
+    socket<span class="token punctuation">.</span><span class="token function">send</span><span class="token punctuation">(</span><span class="token template-string"><span class="token string">`You said: </span><span class="token interpolation"><span class="token interpolation-punctuation punctuation">${</span>msg<span class="token interpolation-punctuation punctuation">}</span></span><span class="token string">`</span></span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<h3 id="client-browser-js">Client (browser JS)</h3>
+<pre class=" language-js"><code class="prism  language-js"><span class="token keyword">const</span> socket <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">WebSocket</span><span class="token punctuation">(</span><span class="token string">'ws://localhost:8080'</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+socket<span class="token punctuation">.</span><span class="token function">addEventListener</span><span class="token punctuation">(</span><span class="token string">'open'</span><span class="token punctuation">,</span> <span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">=&gt;</span> socket<span class="token punctuation">.</span><span class="token function">send</span><span class="token punctuation">(</span><span class="token string">'Hello, Server!'</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+socket<span class="token punctuation">.</span><span class="token function">addEventListener</span><span class="token punctuation">(</span><span class="token string">'message'</span><span class="token punctuation">,</span> e <span class="token operator">=&gt;</span> console<span class="token punctuation">.</span><span class="token function">log</span><span class="token punctuation">(</span><span class="token string">'From server:'</span><span class="token punctuation">,</span> e<span class="token punctuation">.</span>data<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<h2 id="conclusion">7) Conclusion</h2>
+<ul>
+<li>WebSockets are ideal when you need <strong>low-latency, bidirectional, high-frequency</strong> communication.</li>
+<li>They require extra attention to <strong>connection management, scaling, fallbacks, and security</strong>.</li>
+</ul>
+<h1 id="server-sent-events-sse">Server-Sent Events (SSE)</h1>
+<ul>
+<li><strong>SSE</strong> is a browser technology that lets servers push <strong>one-way, real-time updates</strong> to clients over a <strong>single long-lived HTTP connection</strong>.</li>
+<li>It’s ideal when the client mainly <strong>listens</strong> (stock ticker, build status, live scores, news alerts).</li>
+<li>Think of it as a <strong>one-way radio</strong>: server broadcasts, clients receive.</li>
+</ul>
+<hr>
+<h2 id="what-are-server-sent-events">What are Server-Sent Events?</h2>
+<ul>
+<li>Client opens one HTTP connection and keeps it open.</li>
+<li>Server can send events whenever new data is available.</li>
+<li>Key characteristics:
+<ul>
+<li><strong>Unidirectional</strong>: server → client only</li>
+<li><strong>Text-based</strong> protocol over HTTP (easy to inspect)</li>
+<li><strong>Persistent</strong>: one connection streams many events</li>
+<li><strong>Auto-reconnecting</strong>: browser reconnects on disconnect</li>
+<li><strong>Native browser support</strong> via <code>EventSource</code></li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="how-sse-differs-from-other-approaches">How SSE Differs from Other Approaches</h2>
+<ul>
+<li><strong>Short polling</strong>
+<ul>
+<li>client asks every N seconds</li>
+<li>many empty responses, wasted load</li>
+<li>updates delayed up to polling interval</li>
+</ul>
+</li>
+<li><strong>Long polling</strong>
+<ul>
+<li>server holds request until data/timeout then client reconnects</li>
+<li>fewer empty responses, near real-time</li>
+<li>still repeated HTTP request cycles + reconnection overhead</li>
+</ul>
+</li>
+<li><strong>WebSockets</strong>
+<ul>
+<li>full-duplex (two-way) over one TCP connection</li>
+<li>best for interactive real-time systems (chat, multiplayer)</li>
+<li>more complexity (connection mgmt, protocol, scaling)</li>
+</ul>
+</li>
+<li><strong>SSE</strong>
+<ul>
+<li>best “minimum complexity” solution for <strong>server push to browsers</strong></li>
+<li>stays in HTTP; no custom framing beyond simple text format</li>
+<li>no bidirectional channel (client-to-server is done via normal HTTP calls)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="the-sse-protocol">The SSE Protocol</h2>
+<h3 id="connectionheaders">Connection/headers</h3>
+<ul>
+<li>Server responds with a streaming response:
+<ul>
+<li><code>Content-Type: text/event-stream</code></li>
+<li><code>Cache-Control: no-cache</code></li>
+<li><code>Connection: keep-alive</code> (typical)</li>
+</ul>
+</li>
+<li>The server keeps the response open and <strong>writes</strong> events over time.</li>
+</ul>
+<h3 id="event-format-under-the-hood">Event format (under the hood)</h3>
+<ul>
+<li>Stream consists of UTF-8 text lines.</li>
+<li>An event is a set of fields ending with a <strong>blank line</strong>.<br>
+Common fields:</li>
+<li><code>data: ...</code> (required; can repeat for multi-line payload)</li>
+<li><code>event: &lt;type&gt;</code> (optional; default is <code>message</code>)</li>
+<li><code>id: &lt;eventId&gt;</code> (optional; used for resume)</li>
+<li><code>retry: &lt;ms&gt;</code> (optional; client reconnect delay hint)</li>
+</ul>
+<p>Example:</p>
+<pre class=" language-text"><code class="prism  language-text">event: price
+id: 1042
+data: {"symbol":"AAPL","price":186.00}
+
+</code></pre>
+<h3 id="notes-that-matter">Notes that matter</h3>
+<ul>
+<li><strong>Payload is not encrypted/encoded by SSE</strong> (it’s just text). If it’s sensitive, use <strong>HTTPS</strong>.</li>
+<li>You usually send JSON in <code>data:</code> because it’s convenient for browsers.</li>
+</ul>
+<hr>
+<h2 id="the-eventsource-api-client">The EventSource API (client)</h2>
+<ul>
+<li>Browser client uses:</li>
+</ul>
+<pre class=" language-js"><code class="prism  language-js"><span class="token keyword">const</span> es <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">EventSource</span><span class="token punctuation">(</span><span class="token string">"/api/stream"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<ul>
+<li>Receive events:
+<ul>
+<li>Default messages:
+<ul>
+<li><code>es.onmessage = (e) =&gt; console.log(e.data)</code></li>
+</ul>
+</li>
+<li>Typed events:</li>
+</ul>
+</li>
+</ul>
+<pre class=" language-js"><code class="prism  language-js">es<span class="token punctuation">.</span><span class="token function">addEventListener</span><span class="token punctuation">(</span><span class="token string">"price"</span><span class="token punctuation">,</span> <span class="token punctuation">(</span>e<span class="token punctuation">)</span> <span class="token operator">=&gt;</span> console<span class="token punctuation">.</span><span class="token function">log</span><span class="token punctuation">(</span>JSON<span class="token punctuation">.</span><span class="token function">parse</span><span class="token punctuation">(</span>e<span class="token punctuation">.</span>data<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<ul>
+<li>Error handling:</li>
+</ul>
+<pre class=" language-js"><code class="prism  language-js">es<span class="token punctuation">.</span><span class="token function-variable function">onerror</span> <span class="token operator">=</span> <span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">=&gt;</span> <span class="token punctuation">{</span> <span class="token comment">/* browser will retry automatically */</span> <span class="token punctuation">}</span><span class="token punctuation">;</span>
+</code></pre>
+<ul>
+<li>Close when done:</li>
+</ul>
+<pre class=" language-js"><code class="prism  language-js">es<span class="token punctuation">.</span><span class="token function">close</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<hr>
+<h2 id="automatic-reconnection">Automatic Reconnection</h2>
+<ul>
+<li>If the connection drops, <code>EventSource</code> <strong>reconnects automatically</strong>.</li>
+<li>If you use <code>id: ...</code>, the browser will send the last seen id on reconnect via:
+<ul>
+<li><code>Last-Event-ID: &lt;id&gt;</code></li>
+</ul>
+</li>
+<li>This enables “resume from where I left off” if the server can replay or at least send a fresh snapshot.</li>
+</ul>
+<p>Typical production approach:</p>
+<ul>
+<li>Maintain an <strong>event ID</strong> per stream.</li>
+<li>On reconnect with <code>Last-Event-ID</code>, server:
+<ul>
+<li>sends missed events from storage/queue (best if feasible), or</li>
+<li>sends the <strong>latest state snapshot</strong> (common for dashboards).</li>
+</ul>
+</li>
+</ul>
+<p>You can also control retry timing with:</p>
+<pre class=" language-text"><code class="prism  language-text">retry: 5000
+</code></pre>
+<hr>
+<h2 id="server-implementation-patterns">Server Implementation Patterns</h2>
+<h3 id="key-rule-don’t-block-threads">Key rule: don’t block threads</h3>
+<ul>
+<li>SSE holds many open connections; thread-per-request servers will struggle.</li>
+<li>Use <strong>event-driven / async</strong> server frameworks (Node.js, Go, async Java/Python).</li>
+</ul>
+<h3 id="typical-server-flow">Typical server flow</h3>
+<ol>
+<li>Client connects to <code>/stream</code></li>
+<li>Server registers this connection in a list (per topic/user)</li>
+<li>When new data arrives (from DB change / Kafka / Redis pubsub), server <strong>writes</strong> an event to all relevant connections</li>
+<li>If client disconnects, cleanup</li>
+</ol>
+<h3 id="common-building-blocks">Common building blocks</h3>
+<ul>
+<li><strong>Pub/Sub fanout</strong>: Redis pub/sub, Kafka topic, internal event bus</li>
+<li><strong>Per-user streams</strong>: channel per user (<code>notifications:userId</code>)</li>
+<li><strong>Heartbeats</strong>: keep intermediaries from timing out idle connections
+<ul>
+<li>send comments (ignored by client) like:</li>
+</ul>
+</li>
+</ul>
+<pre class=" language-text"><code class="prism  language-text">: ping
+
+</code></pre>
+<h3 id="proxybuffering-considerations">Proxy/buffering considerations</h3>
+<ul>
+<li>Reverse proxies may buffer responses, which breaks “real-time feel”.</li>
+<li>In practice you ensure:
+<ul>
+<li>timeouts are long enough</li>
+<li>response buffering is disabled for the stream route (provider-specific)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="sse-vs-websockets-making-the-choice">SSE vs WebSockets: Making the Choice</h2>
+<ul>
+<li>Choose <strong>SSE</strong> when:
+<ul>
+<li>browser-based clients</li>
+<li>one-way updates are enough</li>
+<li>want simpler ops and easier debugging (plain HTTP stream)</li>
+</ul>
+</li>
+<li>Choose <strong>WebSockets</strong> when:
+<ul>
+<li>you need <strong>bidirectional</strong> messaging on the same channel</li>
+<li>you have high-frequency interactive traffic</li>
+</ul>
+</li>
+<li>Hybrid pattern (common):
+<ul>
+<li>SSE for server → client updates</li>
+<li>normal HTTP POST/PUT for client → server actions</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="key-takeaways-1">Key Takeaways</h2>
+<ul>
+<li>SSE provides <strong>server push</strong> using a <strong>single persistent HTTP connection</strong>.</li>
+<li>It’s simpler than WebSockets for one-way streaming and generally more efficient/clean than long polling.</li>
+<li>Built-in reconnection + <code>Last-Event-ID</code> makes it robust, but you must design server-side fanout, cleanup, and replay/snapshot behavior.</li>
+</ul>
+<h1 id="webhooks">Webhooks</h1>
+<ul>
+<li><strong>Webhook</strong>: a provider system sends an <strong>HTTP request</strong> to your system when an event happens (real-time notifications).</li>
+<li>It replaces <strong>polling</strong> (“did it happen yet?”) with <strong>push</strong> (“it happened, here are the details”).</li>
+</ul>
+<h2 id="what-is-a-webhook">1) What is a Webhook?</h2>
+<ul>
+<li>A simple <strong>event notification mechanism</strong> over HTTP.</li>
+<li>Two sides:
+<ul>
+<li><strong>Provider</strong> (Stripe/GitHub): emits events</li>
+<li><strong>Receiver</strong> (your app): exposes an endpoint to receive them</li>
+</ul>
+</li>
+<li>Typical use: payment succeeded, PR opened, subscription canceled, etc.</li>
+</ul>
+<h2 id="how-webhooks-work-step-by-step">2) How Webhooks Work (step-by-step)</h2>
+<p>Example: GitHub → your app on <code>pull_request</code>:</p>
+<ol>
+<li><strong>Register</strong>
+<ul>
+<li>you configure a webhook URL (e.g., <code>https://myapp.com/github-webhook</code>)</li>
+<li>choose events (push, pull_request, issue_comment, etc.)</li>
+</ul>
+</li>
+<li><strong>Event occurs</strong>
+<ul>
+<li>provider detects event internally (PR opened)</li>
+</ul>
+</li>
+<li><strong>Deliver</strong>
+<ul>
+<li>provider sends an HTTP <strong>POST</strong> to your endpoint with event payload</li>
+</ul>
+</li>
+<li><strong>Receive + verify</strong>
+<ul>
+<li>your server receives request and verifies authenticity (signature)</li>
+</ul>
+</li>
+<li><strong>Process</strong>
+<ul>
+<li>run business logic (trigger CI, Slack alert, update DB), often asynchronously</li>
+</ul>
+</li>
+<li><strong>Acknowledge</strong>
+<ul>
+<li>return <strong>200 OK</strong> to confirm receipt (providers retry on failures/timeouts)</li>
+</ul>
+</li>
+</ol>
+<h2 id="anatomy-of-a-webhook-request">3) Anatomy of a Webhook Request</h2>
+<ul>
+<li>Usually <strong>POST</strong> (payload goes in body; de-facto standard).</li>
+</ul>
+<h3 id="headers-common">Headers (common)</h3>
+<ul>
+<li><code>Content-Type</code> (usually <code>application/json</code>)</li>
+<li><code>User-Agent</code> (Stripe/GitHub identifier)</li>
+<li>event type header (varies): <code>X-Event-Type</code>, <code>Stripe-Signature</code>, <code>X-GitHub-Event</code>, etc.</li>
+<li>signature header: <code>X-Signature</code> / <code>X-Hub-Signature</code> / provider-specific</li>
+<li>request/event ID header: <code>X-Request-ID</code> / delivery id (for dedupe &amp; debugging)</li>
+</ul>
+<h3 id="body-json-payload">Body (JSON payload)</h3>
+<ul>
+<li>Contains event metadata + the object that changed (order/payment/PR).</li>
+</ul>
+<h2 id="setting-up-a-webhook-receiver">4) Setting up a Webhook Receiver</h2>
+<h3 id="basic-setup-receiver-endpoint">4.1 Basic setup (receiver endpoint)</h3>
+<ul>
+<li>Create a dedicated endpoint like:
+<ul>
+<li><code>POST /webhook</code></li>
+</ul>
+</li>
+<li>Requirements:
+<ul>
+<li>accept only <strong>POST</strong></li>
+<li>accept only expected <strong>Content-Type</strong></li>
+<li>expose over <strong>HTTPS</strong></li>
+</ul>
+</li>
+<li><strong>Idempotency (critical)</strong>:
+<ul>
+<li>providers can retry and duplicate deliveries</li>
+<li>use provider’s unique event ID (e.g., <code>evt_...</code>, <code>delivery_id</code>)</li>
+<li>store processed IDs; if already processed, return <strong>200</strong> and do nothing</li>
+</ul>
+</li>
+<li>Return correct status codes:
+<ul>
+<li><strong>200 OK</strong> when accepted/handled</li>
+<li><strong>400</strong> for invalid payloads</li>
+<li>avoid <strong>5xx</strong> unless truly failed (most providers retry on 5xx)</li>
+</ul>
+</li>
+</ul>
+<h3 id="security-considerations">4.2 Security considerations</h3>
+<ul>
+<li>Webhook endpoints are public → must validate requests.</li>
+<li><strong>Verify signatures (HMAC)</strong>
+<ul>
+<li>provider signs raw payload using shared secret</li>
+<li>you recompute HMAC and compare with signature header</li>
+<li>mismatch → <strong>403 Forbidden</strong></li>
+</ul>
+</li>
+<li><strong>IP allowlisting (optional)</strong>
+<ul>
+<li>can reduce attack surface but adds ops risk if provider IPs change</li>
+</ul>
+</li>
+<li>Don’t leak sensitive info
+<ul>
+<li>avoid logging full payloads in plaintext</li>
+<li>don’t return stack traces</li>
+</ul>
+</li>
+</ul>
+<h2 id="designing-a-scalable-webhook-infrastructure">5) Designing a scalable webhook infrastructure</h2>
+<p>When volume grows, don’t process synchronously in the HTTP handler.</p>
+<h3 id="queue-incoming-requests">5.1 Queue incoming requests</h3>
+<ul>
+<li>Endpoint should do:
+<ul>
+<li>parse + validate + signature check + dedupe check</li>
+<li>enqueue to <strong>Kafka/RabbitMQ/SQS</strong></li>
+<li>respond quickly with <strong>200</strong></li>
+</ul>
+</li>
+<li>Benefit: absorbs spikes; protects downstream services.</li>
+</ul>
+<h3 id="store-events-for-audit--replay">5.2 Store events for audit &amp; replay</h3>
+<ul>
+<li>Persist:
+<ul>
+<li>raw payload, headers, source info</li>
+<li>event id/type</li>
+<li>status (received/queued/processed/failed)</li>
+<li>timestamps</li>
+</ul>
+</li>
+<li>Enables debugging + replay for failures.</li>
+</ul>
+<h3 id="process-with-async-workers">5.3 Process with async workers</h3>
+<ul>
+<li>Worker pool consumes from queue:
+<ul>
+<li>dedupe again defensively</li>
+<li>update DB / call services / trigger workflows</li>
+</ul>
+</li>
+<li>Scale workers horizontally to match load.</li>
+</ul>
+<h3 id="retries-with-backoff">5.4 Retries with backoff</h3>
+<ul>
+<li>Handle transient failures with:
+<ul>
+<li>exponential backoff + jitter</li>
+<li>max retry count</li>
+</ul>
+</li>
+<li>Prevent retry storms and infinite loops.</li>
+</ul>
+<h3 id="dead-letter-queue-dlq">5.5 Dead Letter Queue (DLQ)</h3>
+<ul>
+<li>After max retries, send event to <strong>DLQ</strong>:
+<ul>
+<li>alert humans</li>
+<li>inspect bad payloads</li>
+<li>manual replay after fix</li>
+</ul>
+</li>
+<li>Prevents poison events from clogging pipeline.</li>
+</ul>
+<h3 id="observability-must-have">5.6 Observability (must-have)</h3>
+<ul>
+<li>Metrics:
+<ul>
+<li>events received, success/fail %, processing latency</li>
+<li>queue depth/lag, retry counts, DLQ size</li>
+</ul>
+</li>
+<li>Alerts:
+<ul>
+<li>failure spikes, backlog growth, sudden drop in events</li>
+</ul>
+</li>
+<li>Tools: Prometheus/Grafana, CloudWatch, Datadog, ELK, etc.</li>
+</ul>
+<h1 id="webrtc">WebRTC</h1>
+<h2 id="what-is-webrtc">What Is WebRTC?</h2>
+<ul>
+<li><strong>WebRTC (Web Real-Time Communication)</strong> is a set of browser APIs + protocols for <strong>real-time audio/video + data</strong>.</li>
+<li>Core value: once connected, media can flow <strong>peer-to-peer (P2P)</strong> instead of through your servers → <strong>lower latency</strong> and avoids paying to relay every video frame.</li>
+<li>Important reality: WebRTC is “P2P for media”, but you still usually need servers for:
+<ul>
+<li><strong>Signaling</strong> (bootstrapping the connection)</li>
+<li><strong>STUN/TURN</strong> (NAT traversal + relay fallback)</li>
+<li>Often an <strong>SFU</strong> for group calls (practical scaling)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="the-connection-establishment-problem">The Connection Establishment Problem</h2>
+<ul>
+<li>Most clients are behind <strong>NAT</strong> (home router, mobile carrier NAT) and firewalls:
+<ul>
+<li>they don’t have a stable public IP:port you can dial directly</li>
+<li>inbound connections may be blocked</li>
+</ul>
+</li>
+<li>So the real problem is: <strong>how do two peers discover a working network path?</strong></li>
+<li>WebRTC uses <strong>ICE (Interactive Connectivity Establishment)</strong> to:
+<ul>
+<li>gather multiple candidate addresses/paths (<strong>ICE candidates</strong>)</li>
+<li>run connectivity checks between candidates</li>
+<li>pick the best working route (direct if possible, relay if not)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="signaling-the-bootstrap-problem">Signaling: The Bootstrap Problem</h2>
+<ul>
+<li>WebRTC does <strong>not</strong> prescribe signaling. You provide it using something else:
+<ul>
+<li>WebSocket (common), HTTP endpoints, SSE, even long polling.</li>
+</ul>
+</li>
+<li>Signaling is only for “coordination”; actual media does not flow through the signaling server.</li>
+</ul>
+<h3 id="what-gets-signaled">What gets signaled</h3>
+<ul>
+<li><strong>SDP offer/answer</strong>: capabilities + intent (codecs, media tracks, encryption parameters).</li>
+<li><strong>ICE candidates</strong>: possible addresses the peer can be reached at (host/srflx/relay).</li>
+</ul>
+<h3 id="typical-11-setup-flow-offeranswer--candidates">Typical 1:1 setup flow (offer/answer + candidates)</h3>
+<ol>
+<li><strong>Peer A</strong> creates an <code>RTCPeerConnection</code>.</li>
+<li>A calls <code>createOffer()</code> → gets SDP offer, sets it as local description.</li>
+<li>A sends the offer to B via signaling.</li>
+<li><strong>Peer B</strong> sets A’s offer as remote description.</li>
+<li>B calls <code>createAnswer()</code> → sets as local description → sends answer back.</li>
+<li>Both peers exchange ICE candidates as they are discovered (<code>onicecandidate</code>).</li>
+<li>ICE checks succeed on one candidate pair → connection becomes “connected” → media starts.</li>
+</ol>
+<hr>
+<h2 id="media-transport-what-actually-carries-audiovideo">Media Transport (what actually carries audio/video)</h2>
+<ul>
+<li>After negotiation, WebRTC sends media using real-time transports (UDP-first) designed for low latency.</li>
+<li>What WebRTC handles for you:
+<ul>
+<li><strong>codec negotiation</strong> (agreed via SDP)</li>
+<li><strong>packet loss / jitter buffering</strong></li>
+<li><strong>congestion control</strong> (reduce bitrate when network worsens)</li>
+<li>adaptive quality (resolution/bitrate changes)</li>
+</ul>
+</li>
+<li>Media is streamed as continuous packets, not request/response.</li>
+</ul>
+<hr>
+<h2 id="stun-turn-and-ice-candidates-nat-traversal">STUN, TURN, and ICE Candidates (NAT traversal)</h2>
+<h3 id="stun-discover-your-public-address">STUN (discover your public address)</h3>
+<ul>
+<li><strong>STUN server</strong> tells a client: “this is the public IP:port you appear as on the internet”.</li>
+<li>This creates <strong>server-reflexive (srflx) candidates</strong>.</li>
+<li>With srflx candidates, many NATs allow direct peer connections.</li>
+</ul>
+<h3 id="turn-relay-when-direct-fails">TURN (relay when direct fails)</h3>
+<ul>
+<li>Some NAT/firewall situations prevent direct connectivity (symmetric NAT, strict enterprise firewalls).</li>
+<li><strong>TURN server</strong> relays traffic:
+<ul>
+<li>peers send media to TURN</li>
+<li>TURN forwards to the other peer</li>
+</ul>
+</li>
+<li>TURN is the reliability backstop—but it costs bandwidth (you’re now relaying media).</li>
+</ul>
+<h3 id="ice-candidate-types-conceptually">ICE candidate types (conceptually)</h3>
+<ul>
+<li><strong>host</strong>: local network address (LAN)</li>
+<li><strong>srflx</strong>: public-mapped address from STUN</li>
+<li><strong>relay</strong>: TURN relay address<br>
+ICE tries in that rough order: direct first, relay last.</li>
+</ul>
+<hr>
+<h2 id="data-channels">Data Channels</h2>
+<ul>
+<li>Besides media, WebRTC provides <strong>RTCDataChannel</strong>:
+<ul>
+<li>peer-to-peer data messaging (chat, game state, file transfer)</li>
+<li>configurable delivery: reliable/ordered vs more real-time modes</li>
+</ul>
+</li>
+<li>Useful when you want “WebSocket-like” behavior but P2P.</li>
+</ul>
+<hr>
+<h2 id="scaling-webrtc-beyond-peer-to-peer">Scaling WebRTC Beyond Peer-to-Peer</h2>
+<h3 id="why-pure-mesh-breaks">Why pure mesh breaks</h3>
+<ul>
+<li>In group calls, naive mesh = each peer sends to every other peer:
+<ul>
+<li>bandwidth grows ~O(N²)</li>
+<li>quickly impossible for video.</li>
+</ul>
+</li>
+</ul>
+<h3 id="common-production-patterns">Common production patterns</h3>
+<ul>
+<li><strong>SFU (Selective Forwarding Unit)</strong> (most common):
+<ul>
+<li>each client uploads <strong>one</strong> stream to SFU</li>
+<li>SFU forwards streams to others (does not mix; lower CPU)</li>
+<li>supports features like simulcast (multiple qualities) and per-subscriber adaptation</li>
+</ul>
+</li>
+<li><strong>MCU (Multipoint Control Unit)</strong>:
+<ul>
+<li>server <strong>mixes/composes</strong> streams into one</li>
+<li>reduces client complexity/bandwidth but is CPU-heavy and adds latency</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="webrtc-for-live-streaming">WebRTC for Live Streaming</h2>
+<ul>
+<li>WebRTC is excellent for <strong>ultra-low latency</strong> (interactive).</li>
+<li>For massive one-to-many broadcast, many systems use:
+<ul>
+<li>WebRTC for presenters/interactive participants</li>
+<li>HLS/DASH for viewers (higher latency but scales cheaply)</li>
+</ul>
+</li>
+<li>Pure WebRTC broadcasting to huge audiences is expensive unless you build serious SFU infrastructure.</li>
+</ul>
+<hr>
+<h2 id="security-in-webrtc">Security in WebRTC</h2>
+<ul>
+<li>WebRTC media/data channels are <strong>encrypted</strong> (by design in modern browsers).</li>
+<li>Your responsibilities:
+<ul>
+<li>authenticate users in your app (usually at signaling)</li>
+<li>authorize room joins</li>
+<li>protect TURN credentials (abuse can be costly)</li>
+</ul>
+</li>
+<li>Always use TLS for signaling endpoints and secure token exchange.</li>
+</ul>
+<hr>
+<h2 id="operational-challenges">Operational Challenges</h2>
+<ul>
+<li><strong>TURN capacity/cost</strong>: worst-case many sessions relay through TURN (bandwidth heavy).</li>
+<li><strong>Network instability</strong>: mobile handoffs, packet loss, fluctuating bandwidth → need reconnection handling.</li>
+<li><strong>Load balancing SFUs</strong>: stateful sessions; you must route users to the right SFU instance.</li>
+<li><strong>Observability</strong>:
+<ul>
+<li>track RTT, jitter, packet loss, bitrate, frame drops, reconnects</li>
+<li>alert on quality degradation, not just server health</li>
+</ul>
+</li>
+<li><strong>Interoperability</strong>: browser/device codec differences and hardware acceleration variance.</li>
+</ul>
+<hr>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>WebRTC enables low-latency real-time media by establishing a secure connection, ideally <strong>P2P</strong>.</li>
+<li>The hard part is connectivity: <strong>signaling</strong> + <strong>ICE</strong> with <strong>STUN/TURN</strong>.</li>
+<li>For group calls and streaming, you typically introduce <strong>SFU/MCU</strong> architectures to scale.</li>
+</ul>
+</div>
+</body>
+
+</html>

@@ -1,0 +1,544 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SOLID Principles</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="single-responsibility-principle-srp">Single Responsibility Principle (SRP)</h1>
+<ul>
+<li><strong>SRP</strong>: <em>A class should have one, and only one, reason to change.</em> (Uncle Bob)</li>
+<li><strong>“Responsibility” ≠ method</strong>; it means a <strong>reason the class would need modification</strong>.</li>
+<li>Quick check: if you describe a class using <strong>“and/or”</strong>, it likely has <strong>multiple responsibilities</strong>.</li>
+</ul>
+<h2 id="the-srp-failure-pattern-“god-class”">The SRP failure pattern: “God class”</h2>
+<ul>
+<li>One class doing multiple unrelated jobs (e.g., salary calc + DB + PDF + email) creates multiple change triggers:
+<ul>
+<li>payroll/tax rules change</li>
+<li>DB schema/tech changes</li>
+<li>payslip format changes</li>
+<li>email provider/API changes</li>
+</ul>
+</li>
+</ul>
+<h3 id="bad-example-multiple-reasons-to-change">Bad example (multiple reasons to change)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">Employee</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> String name<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> String email<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">double</span> salary<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">calculateSalary</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* tax/benefits logic */</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">saveToDatabase</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* DB connect + query */</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">generatePayslip</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* format + PDF */</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">sendPayslipEmail</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* email send */</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h2 id="why-srp-matters">Why SRP matters</h2>
+<ul>
+<li><strong>Readability</strong>: class purpose is obvious</li>
+<li><strong>Testability</strong>: smaller scope, fewer dependencies</li>
+<li><strong>Less brittle</strong>: changes don’t ripple into unrelated behavior</li>
+<li><strong>Reusability</strong>: focused components fit more contexts</li>
+<li><strong>Scales for teams</strong>: clearer ownership boundaries</li>
+</ul>
+<h2 id="apply-srp-separate-responsibilities-into-cohesive-classes">Apply SRP (separate responsibilities into cohesive classes)</h2>
+<ul>
+<li>Keep <code>Employee</code> as the <strong>data/entity</strong> only.</li>
+<li>Move distinct responsibilities into focused classes:
+<ul>
+<li>payroll calculation</li>
+<li>persistence</li>
+<li>payslip creation/formatting</li>
+<li>emailing</li>
+</ul>
+</li>
+</ul>
+<h3 id="good-example-split-by-reason-to-change">Good example (split by reason-to-change)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token comment">// Core data only: changes only if Employee data model changes</span>
+<span class="token keyword">class</span> <span class="token class-name">Employee</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> String name<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> String email<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">double</span> baseSalary<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token function">Employee</span><span class="token punctuation">(</span>String name<span class="token punctuation">,</span> String email<span class="token punctuation">,</span> <span class="token keyword">double</span> baseSalary<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>name <span class="token operator">=</span> name<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>email <span class="token operator">=</span> email<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>baseSalary <span class="token operator">=</span> baseSalary<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> String <span class="token function">getName</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> name<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> String <span class="token function">getEmail</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> email<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">double</span> <span class="token function">getBaseSalary</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> baseSalary<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">// Payroll policy changes -&gt; change here</span>
+<span class="token keyword">class</span> <span class="token class-name">PayrollCalculator</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">double</span> <span class="token function">calculateNetPay</span><span class="token punctuation">(</span>Employee employee<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">double</span> base <span class="token operator">=</span> employee<span class="token punctuation">.</span><span class="token function">getBaseSalary</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">double</span> tax <span class="token operator">=</span> base <span class="token operator">*</span> <span class="token number">0.2</span><span class="token punctuation">;</span>
+    <span class="token keyword">double</span> benefits <span class="token operator">=</span> <span class="token number">1000</span><span class="token punctuation">;</span>
+    <span class="token keyword">return</span> base <span class="token operator">-</span> tax <span class="token operator">+</span> benefits<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">// DB/ORM changes -&gt; change here</span>
+<span class="token keyword">class</span> <span class="token class-name">EmployeeRepository</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">save</span><span class="token punctuation">(</span>Employee employee<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Saving employee "</span> <span class="token operator">+</span> employee<span class="token punctuation">.</span><span class="token function">getName</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">+</span> <span class="token string">" to database..."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">// Output format changes (text/PDF/HTML/JSON) -&gt; change here</span>
+<span class="token keyword">class</span> <span class="token class-name">PayslipGenerator</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> String <span class="token function">generatePayslip</span><span class="token punctuation">(</span>Employee employee<span class="token punctuation">,</span> <span class="token keyword">double</span> netPay<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">return</span> <span class="token string">"Payslip for: "</span> <span class="token operator">+</span> employee<span class="token punctuation">.</span><span class="token function">getName</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">+</span> <span class="token string">"\n"</span> <span class="token operator">+</span>
+           <span class="token string">"Email: "</span> <span class="token operator">+</span> employee<span class="token punctuation">.</span><span class="token function">getEmail</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">+</span> <span class="token string">"\n"</span> <span class="token operator">+</span>
+           <span class="token string">"Net Pay: ₹"</span> <span class="token operator">+</span> netPay <span class="token operator">+</span> <span class="token string">"\n"</span> <span class="token operator">+</span>
+           <span class="token string">"----------------------------\n"</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">// Email service/provider changes -&gt; change here</span>
+<span class="token keyword">class</span> <span class="token class-name">EmailService</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">sendPayslip</span><span class="token punctuation">(</span>Employee employee<span class="token punctuation">,</span> String payslip<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Sending payslip to: "</span> <span class="token operator">+</span> employee<span class="token punctuation">.</span><span class="token function">getEmail</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span>payslip<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h2 id="common-srp-pitfalls-keep-the-principle-avoid-extremes">Common SRP pitfalls (keep the principle, avoid extremes)</h2>
+<h3 id="over-splitting-too-many-tiny-classes">1) Over-splitting (too many tiny classes)</h3>
+<ul>
+<li>Problem: fragmentation adds wiring/indirection and hurts understandability.</li>
+<li>Example: <code>TaxCalculator</code> + <code>BonusCalculator</code> + <code>BenefitsCalculator</code> + <code>SalaryAggregator</code> when one cohesive <code>PayrollCalculator</code> would do.</li>
+<li>Rule: prioritize <strong>cohesion</strong> (things that change together stay together).</li>
+</ul>
+<h3 id="confusing-methods-with-responsibilities">2) Confusing methods with responsibilities</h3>
+<ul>
+<li>SRP doesn’t mean “one method per class”.</li>
+<li>Example: splitting <code>EmailService.sendWelcomeEmail()</code> and <code>EmailService.sendPayslipEmail()</code> into separate classes is often unnecessary because both are the same responsibility: <strong>sending emails</strong>.</li>
+</ul>
+<h3 id="ignoring-srp-in-“smallutil”-classes">3) Ignoring SRP in “small/util” classes</h3>
+<ul>
+<li>Small classes can quietly become dumping grounds.</li>
+<li>Example:
+<ul>
+<li><code>ReportUtils.generateCSV()</code></li>
+<li><code>ReportUtils.sendReportEmail()</code></li>
+<li><code>ReportUtils.archiveReport()</code></li>
+</ul>
+</li>
+<li>These evolve independently → split before it grows into a god utility.</li>
+</ul>
+<h3 id="misreading-“reason-to-change”">4) Misreading “reason to change”</h3>
+<ul>
+<li>Not “who asked for the change”.</li>
+<li>It’s the <strong>type of change</strong> (tax policy vs email template vs DB) and whether concerns are <strong>cohesive</strong>.</li>
+</ul>
+<h2 id="common-srp-questions-compressed-answers">Common SRP questions (compressed answers)</h2>
+<ul>
+<li>
+<p><strong>“Doesn’t this create too many classes?”</strong></p>
+<ul>
+<li>Usually yes, but each is simpler: easier to read/test/maintain/reuse. More files can mean <strong>less cognitive load</strong>.</li>
+</ul>
+</li>
+<li>
+<p><strong>“How small should a responsibility be?”</strong></p>
+<ul>
+<li>No strict size rule; use heuristics:
+<ul>
+<li>Can you describe it without “and/or”?</li>
+<li>Do the change reasons belong to the same business/technical concern?</li>
+</ul>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>“Does SRP apply beyond classes?”</strong></p>
+<ul>
+<li>Yes: <strong>methods, modules, services, even system boundaries</strong> (separate concerns at every level).</li>
+</ul>
+</li>
+<li>
+<p><strong>“Does SRP make testing harder or easier?”</strong></p>
+<ul>
+<li>Easier: fewer mocks/stubs, fewer side effects, tighter input/output focus.</li>
+</ul>
+</li>
+<li>
+<p><strong>“What if responsibilities are related?”</strong></p>
+<ul>
+<li>Keep them together if they change for the same reason (e.g., multiple email types still belong in <code>EmailService</code>).</li>
+<li>Split when unrelated concerns creep in (e.g., email + PDF generation).</li>
+</ul>
+</li>
+<li>
+<p><strong>“Is SRP a strict rule?”</strong></p>
+<ul>
+<li>Treat it as a <strong>guideline</strong> to isolate change, reduce blast radius, and evolve code safely.</li>
+</ul>
+</li>
+</ul>
+<h1 id="open–closed-principle-ocp">Open–Closed Principle (OCP)</h1>
+<ul>
+<li><strong>OCP</strong>: <em>software entities should be <strong>open for extension</strong> but <strong>closed for modification</strong></em> (Bertrand Meyer).
+<ul>
+<li><strong>Open for extension</strong>: add new behavior.</li>
+<li><strong>Closed for modification</strong>: don’t keep editing existing working code just to add new variants.</li>
+</ul>
+</li>
+<li>Usual mechanism: <strong>abstractions</strong> (interfaces/abstract classes) + <strong>polymorphism</strong> (often Strategy/Decorator/etc.).</li>
+</ul>
+<h2 id="the-problem-ocp-prevents">The problem OCP prevents</h2>
+<ul>
+<li>Adding a new variant forces edits across existing classes (typically <strong>if/switch</strong> growth).</li>
+<li>Side-effects of constant modification:
+<ul>
+<li>higher <strong>regression risk</strong></li>
+<li>more <strong>retesting</strong></li>
+<li>worse <strong>readability</strong></li>
+<li>poorer <strong>scalability</strong> as variants grow</li>
+</ul>
+</li>
+</ul>
+<h2 id="example-payments-bad-→-good">Example: payments (bad → good)</h2>
+<h3 id="bad-must-modify-existing-code-for-every-new-payment-type">Bad (must modify existing code for every new payment type)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">PaymentProcessor</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">processCreditCard</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* ... */</span> <span class="token punctuation">}</span>
+  <span class="token keyword">void</span> <span class="token function">processPayPal</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* ... */</span> <span class="token punctuation">}</span> <span class="token comment">// keeps growing...</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">CheckoutService</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">pay</span><span class="token punctuation">(</span>String type<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    PaymentProcessor p <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">PaymentProcessor</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token string">"CreditCard"</span><span class="token punctuation">.</span><span class="token function">equals</span><span class="token punctuation">(</span>type<span class="token punctuation">)</span><span class="token punctuation">)</span> p<span class="token punctuation">.</span><span class="token function">processCreditCard</span><span class="token punctuation">(</span><span class="token number">100</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">else</span> <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token string">"PayPal"</span><span class="token punctuation">.</span><span class="token function">equals</span><span class="token punctuation">(</span>type<span class="token punctuation">)</span><span class="token punctuation">)</span> p<span class="token punctuation">.</span><span class="token function">processPayPal</span><span class="token punctuation">(</span><span class="token number">100</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token comment">// add UPI/Bitcoin/ApplePay =&gt; edit this + processor again</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="good-extend-by-adding-new-classes-core-code-stays-stable">Good (extend by adding new classes; core code stays stable)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">PaymentMethod</span> <span class="token punctuation">{</span> <span class="token keyword">void</span> <span class="token function">process</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">CreditCardPayment</span> <span class="token keyword">implements</span> <span class="token class-name">PaymentMethod</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">process</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* ... */</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">class</span> <span class="token class-name">PayPalPayment</span> <span class="token keyword">implements</span> <span class="token class-name">PaymentMethod</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">process</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* ... */</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+<span class="token comment">// New type? Add class; don't edit existing logic.</span>
+<span class="token keyword">class</span> <span class="token class-name">UPIPayment</span> <span class="token keyword">implements</span> <span class="token class-name">PaymentMethod</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">process</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* ... */</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">PaymentProcessor</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">process</span><span class="token punctuation">(</span>PaymentMethod method<span class="token punctuation">,</span> <span class="token keyword">double</span> amount<span class="token punctuation">)</span> <span class="token punctuation">{</span> method<span class="token punctuation">.</span><span class="token function">process</span><span class="token punctuation">(</span>amount<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h2 id="why-ocp-matters-essentials">Why OCP matters (essentials)</h2>
+<ul>
+<li><strong>Maintainability</strong>: add features by adding code, not rewriting old code.</li>
+<li><strong>Lower risk</strong>: fewer regressions because stable code isn’t constantly touched.</li>
+<li><strong>Testability</strong>: test new extensions in isolation.</li>
+<li><strong>Clear separation</strong>: each variant lives in its own class/module.</li>
+</ul>
+<h2 id="pitfalls--nuance">Pitfalls / nuance</h2>
+<ul>
+<li><strong>Over-engineering</strong>: don’t add abstractions for hypothetical changes (pairs with <strong>YAGNI</strong>).</li>
+<li><strong>“Closed” doesn’t mean “never change”</strong>: bug fixes/refactors are still allowed.</li>
+<li><strong>Too many abstractions</strong> can reduce clarity (“abstraction hell”).</li>
+<li>OCP only helps if you pick the <strong>right extension points</strong> (areas that actually vary).</li>
+</ul>
+<h2 id="fits-with-other-solid-ideas-quick-mapping">Fits with other SOLID ideas (quick mapping)</h2>
+<ul>
+<li><strong>SRP</strong> helps OCP: focused classes are easier to keep stable.</li>
+<li><strong>DIP</strong> enables OCP: depend on <strong>interfaces</strong> (like <code>PaymentMethod</code>) not concrete classes.</li>
+<li>If using inheritance for extension, <strong>LSP</strong> must hold so substitutions don’t break behavior.</li>
+</ul>
+<h1 id="liskov-substitution-principle-lsp">Liskov Substitution Principle (LSP)</h1>
+<ul>
+<li><strong>LSP</strong> (Barbara Liskov, 1987): If <strong>S</strong> is a subtype of <strong>T</strong>, you should be able to use <strong>S</strong> anywhere <strong>T</strong> is expected <strong>without breaking correctness/expected behavior</strong>.</li>
+<li>In practice: subtypes must <strong>honor the contract/expectations</strong> of the base type; client code shouldn’t need subtype-specific handling.</li>
+<li>Red flags: overriding methods to <strong>throw</strong> / <strong>do nothing</strong>, or adding <strong>instanceof</strong> branches to make things work.</li>
+</ul>
+<h2 id="violation-example-looks-like-“is-a”-breaks-behavior">Violation example (looks like “is-a”, breaks behavior)</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">Document</span> <span class="token punctuation">{</span>
+  <span class="token keyword">protected</span> String data<span class="token punctuation">;</span>
+  <span class="token function">Document</span><span class="token punctuation">(</span>String data<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>data <span class="token operator">=</span> data<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+  <span class="token keyword">void</span> <span class="token function">open</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Opened: "</span> <span class="token operator">+</span> data<span class="token punctuation">.</span><span class="token function">substring</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">,</span> Math<span class="token punctuation">.</span><span class="token function">min</span><span class="token punctuation">(</span>data<span class="token punctuation">.</span><span class="token function">length</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">,</span> <span class="token number">20</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token operator">+</span> <span class="token string">"..."</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">void</span> <span class="token function">save</span><span class="token punctuation">(</span>String newData<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>data <span class="token operator">=</span> newData<span class="token punctuation">;</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Saved."</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  String <span class="token function">getData</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> data<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">ReadOnlyDocument</span> <span class="token keyword">extends</span> <span class="token class-name">Document</span> <span class="token punctuation">{</span>
+  <span class="token function">ReadOnlyDocument</span><span class="token punctuation">(</span>String data<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">super</span><span class="token punctuation">(</span>data<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token annotation punctuation">@Override</span> <span class="token keyword">void</span> <span class="token function">save</span><span class="token punctuation">(</span>String newData<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">UnsupportedOperationException</span><span class="token punctuation">(</span><span class="token string">"Cannot save a read-only document!"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">DocumentProcessor</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">processAndSave</span><span class="token punctuation">(</span>Document doc<span class="token punctuation">,</span> String info<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    doc<span class="token punctuation">.</span><span class="token function">open</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    String newData <span class="token operator">=</span> doc<span class="token punctuation">.</span><span class="token function">getData</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">+</span> <span class="token string">" | Processed: "</span> <span class="token operator">+</span> info<span class="token punctuation">;</span>
+    doc<span class="token punctuation">.</span><span class="token function">save</span><span class="token punctuation">(</span>newData<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// assumes all Document are savable -&gt; crashes for ReadOnlyDocument</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h2 id="fix-model-capabilities-explicitly-so-contracts-are-true">Fix: model capabilities explicitly (so contracts are true)</h2>
+<ul>
+<li>Root issue: base <code>Document</code> implied <strong>editability</strong>, but not all documents are editable.</li>
+<li>Solution: split the contract into <strong>viewing</strong> vs <strong>editing</strong>.</li>
+</ul>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">Document</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">open</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  String <span class="token function">getData</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">interface</span> <span class="token class-name">Editable</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">save</span><span class="token punctuation">(</span>String newData<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">EditableDocument</span> <span class="token keyword">implements</span> <span class="token class-name">Document</span><span class="token punctuation">,</span> Editable <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> String data<span class="token punctuation">;</span>
+  <span class="token function">EditableDocument</span><span class="token punctuation">(</span>String data<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>data <span class="token operator">=</span> data<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">open</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Editable opened: "</span> <span class="token operator">+</span> <span class="token function">preview</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> String <span class="token function">getData</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> data<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">save</span><span class="token punctuation">(</span>String newData<span class="token punctuation">)</span> <span class="token punctuation">{</span> data <span class="token operator">=</span> newData<span class="token punctuation">;</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Saved."</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">private</span> String <span class="token function">preview</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> data<span class="token punctuation">.</span><span class="token function">substring</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">,</span> Math<span class="token punctuation">.</span><span class="token function">min</span><span class="token punctuation">(</span>data<span class="token punctuation">.</span><span class="token function">length</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">,</span> <span class="token number">20</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token operator">+</span> <span class="token string">"..."</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">ReadOnlyDocument</span> <span class="token keyword">implements</span> <span class="token class-name">Document</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> String data<span class="token punctuation">;</span>
+  <span class="token function">ReadOnlyDocument</span><span class="token punctuation">(</span>String data<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>data <span class="token operator">=</span> data<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">open</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Read-only opened: "</span> <span class="token operator">+</span> <span class="token function">preview</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> String <span class="token function">getData</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> data<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">private</span> String <span class="token function">preview</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> data<span class="token punctuation">.</span><span class="token function">substring</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">,</span> Math<span class="token punctuation">.</span><span class="token function">min</span><span class="token punctuation">(</span>data<span class="token punctuation">.</span><span class="token function">length</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">,</span> <span class="token number">20</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token operator">+</span> <span class="token string">"..."</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">// client code now asks for editability only when needed</span>
+<span class="token keyword">class</span> <span class="token class-name">DocumentProcessor</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">process</span><span class="token punctuation">(</span>Document doc<span class="token punctuation">)</span> <span class="token punctuation">{</span> doc<span class="token punctuation">.</span><span class="token function">open</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Processed."</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+  <span class="token keyword">void</span> <span class="token function">processAndSave</span><span class="token punctuation">(</span>Document doc<span class="token punctuation">,</span> String info<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span><span class="token punctuation">(</span>doc <span class="token keyword">instanceof</span> <span class="token class-name">Editable</span> editable<span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">IllegalArgumentException</span><span class="token punctuation">(</span><span class="token string">"Document is not editable."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    doc<span class="token punctuation">.</span><span class="token function">open</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    editable<span class="token punctuation">.</span><span class="token function">save</span><span class="token punctuation">(</span>doc<span class="token punctuation">.</span><span class="token function">getData</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">+</span> <span class="token string">" | Processed: "</span> <span class="token operator">+</span> info<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Editable document processed and saved."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h2 id="why-lsp-matters">Why LSP matters</h2>
+<ul>
+<li><strong>Predictability</strong>: swapping subtypes doesn’t surprise you at runtime.</li>
+<li><strong>Fewer bugs</strong>: avoids subtype special-casing and broken polymorphism.</li>
+<li><strong>Maintainability/extensibility</strong>: add new subtypes without breaking existing base-type clients.</li>
+<li><strong>True polymorphism</strong>: generic code stays generic.</li>
+<li><strong>Testability</strong>: tests for base contracts should pass for subtypes (for shared behavior).</li>
+</ul>
+<h2 id="common-pitfalls-what-to-watch-for">Common pitfalls (what to watch for)</h2>
+<ul>
+<li><strong>“Is-a” language trap</strong>: taxonomy isn’t enough (e.g., Penguin is a Bird, but if <code>Bird.fly()</code> exists, Penguin breaks LSP).</li>
+<li><strong>Throwing/No-op overrides</strong>: subclass can’t meaningfully implement base method → likely wrong hierarchy.</li>
+<li><strong>Preconditions/Postconditions drift</strong>:
+<ul>
+<li>subtype requires <strong>more</strong> than base promised (stronger preconditions) → violation</li>
+<li>subtype guarantees <strong>less</strong> than base promised (weaker postconditions) → violation</li>
+</ul>
+</li>
+<li><strong>Type checks in business logic</strong> (<code>instanceof</code> to choose behavior) usually signals a broken abstraction.</li>
+<li><strong>Unexpected restriction/relaxation</strong> of behavior (e.g., making mutable → immutable) can violate client expectations.</li>
+</ul>
+<h2 id="quick-answers">Quick answers</h2>
+<ul>
+<li><strong>Is LSP just “good inheritance”?</strong> Yes—LSP defines what <em>behaviorally correct</em> inheritance means.</li>
+<li><strong>What if subclass can’t do what base does?</strong> Don’t force inheritance; <strong>split capabilities</strong> (interfaces) or use <strong>composition</strong>.</li>
+<li><strong>Is <code>instanceof</code> always forbidden?</strong> No, but if it drives business logic, it often indicates an LSP issue.</li>
+</ul>
+<h1 id="interface-segregation-principle-isp">Interface Segregation Principle (ISP)</h1>
+<ul>
+<li><strong>ISP</strong>: <em>Clients should not be forced to depend on methods they do not use.</em></li>
+<li>Keep interfaces <strong>focused</strong> around a <strong>single capability/role</strong>; avoid “fat” interfaces.</li>
+<li>Smells: implementations with <strong>empty methods</strong> / <strong>UnsupportedOperationException</strong>, or interface changes breaking many unrelated classes.</li>
+</ul>
+<h2 id="the-problem-fat-interface-→-forced-fake-implementations">The problem (fat interface → forced fake implementations)</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">MediaPlayer</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">playAudio</span><span class="token punctuation">(</span>String audioFile<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">void</span> <span class="token function">stopAudio</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">void</span> <span class="token function">adjustAudioVolume</span><span class="token punctuation">(</span><span class="token keyword">int</span> volume<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+  <span class="token keyword">void</span> <span class="token function">playVideo</span><span class="token punctuation">(</span>String videoFile<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">void</span> <span class="token function">stopVideo</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">void</span> <span class="token function">adjustVideoBrightness</span><span class="token punctuation">(</span><span class="token keyword">int</span> brightness<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">void</span> <span class="token function">displaySubtitles</span><span class="token punctuation">(</span>String subtitleFile<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">AudioOnlyPlayer</span> <span class="token keyword">implements</span> <span class="token class-name">MediaPlayer</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">playAudio</span><span class="token punctuation">(</span>String f<span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">stopAudio</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">adjustAudioVolume</span><span class="token punctuation">(</span><span class="token keyword">int</span> v<span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+
+  <span class="token comment">// forced to implement video features it doesn't support:</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">playVideo</span><span class="token punctuation">(</span>String f<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">UnsupportedOperationException</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">stopVideo</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* no-op */</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">adjustVideoBrightness</span><span class="token punctuation">(</span><span class="token keyword">int</span> b<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">UnsupportedOperationException</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">displaySubtitles</span><span class="token punctuation">(</span>String s<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">UnsupportedOperationException</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h2 id="apply-isp-split-by-capability-classes-opt-in">Apply ISP (split by capability; classes opt-in)</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">AudioPlayerControls</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">playAudio</span><span class="token punctuation">(</span>String audioFile<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">void</span> <span class="token function">stopAudio</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">void</span> <span class="token function">adjustAudioVolume</span><span class="token punctuation">(</span><span class="token keyword">int</span> volume<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">interface</span> <span class="token class-name">VideoPlayerControls</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">playVideo</span><span class="token punctuation">(</span>String videoFile<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">void</span> <span class="token function">stopVideo</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">void</span> <span class="token function">adjustVideoBrightness</span><span class="token punctuation">(</span><span class="token keyword">int</span> brightness<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">void</span> <span class="token function">displaySubtitles</span><span class="token punctuation">(</span>String subtitleFile<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">// implements only what it supports:</span>
+<span class="token keyword">class</span> <span class="token class-name">ModernAudioPlayer</span> <span class="token keyword">implements</span> <span class="token class-name">AudioPlayerControls</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">playAudio</span><span class="token punctuation">(</span>String f<span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">stopAudio</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">adjustAudioVolume</span><span class="token punctuation">(</span><span class="token keyword">int</span> v<span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">// can implement multiple capabilities when needed:</span>
+<span class="token keyword">class</span> <span class="token class-name">ComprehensiveMediaPlayer</span> <span class="token keyword">implements</span> <span class="token class-name">AudioPlayerControls</span><span class="token punctuation">,</span> VideoPlayerControls <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">playAudio</span><span class="token punctuation">(</span>String f<span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">stopAudio</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">adjustAudioVolume</span><span class="token punctuation">(</span><span class="token keyword">int</span> v<span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">playVideo</span><span class="token punctuation">(</span>String f<span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">stopVideo</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">adjustVideoBrightness</span><span class="token punctuation">(</span><span class="token keyword">int</span> b<span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">displaySubtitles</span><span class="token punctuation">(</span>String s<span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h2 id="why-isp-matters">Why ISP matters</h2>
+<ul>
+<li><strong>Higher cohesion, lower coupling</strong> (classes depend only on what they use)</li>
+<li><strong>Flexibility/composability</strong> (implement multiple small interfaces as needed)</li>
+<li><strong>Better maintainability</strong> (adding a method doesn’t break unrelated implementers)</li>
+<li><strong>Better testability</strong> (mock smaller interfaces)</li>
+<li>Helps avoid <strong>LSP violations</strong> (no “I implement it but throw at runtime”)</li>
+</ul>
+<h2 id="common-pitfalls">Common pitfalls</h2>
+<ul>
+<li><strong>Over-segregation</strong> (“interface-itis”): one interface per method → too many tiny contracts
+<ul>
+<li>Better: group <strong>logically related</strong> methods (capabilities that belong together).</li>
+</ul>
+</li>
+<li>Designing from implementer view only; ISP is about the <strong>client’s</strong> needs.</li>
+<li>Low-cohesion interfaces (mixed unrelated methods) → confusing and unstable.</li>
+</ul>
+<h2 id="quick-checks">Quick checks</h2>
+<ul>
+<li>Do all implementers use <strong>all</strong> methods? If not → likely split.</li>
+<li>Do different clients want different subsets? If yes → split by capability.</li>
+<li>Refactor old code when you see: frequent <code>UnsupportedOperationException</code>, no-op methods, or interface changes causing widespread breakage.</li>
+</ul>
+<h1 id="dependency-inversion-principle-dip">Dependency Inversion Principle (DIP)</h1>
+<ul>
+<li><strong>DIP (Uncle Bob)</strong>
+<ol>
+<li><strong>High-level modules</strong> (business logic) should <strong>not depend on low-level modules</strong> (implementation details). <strong>Both depend on abstractions</strong>.</li>
+<li><strong>Abstractions</strong> should <strong>not depend on details</strong>. <strong>Details depend on abstractions</strong>.</li>
+</ol>
+</li>
+<li>“Inversion” = the <strong>source-code dependency direction</strong> is flipped: high-level defines/targets a <strong>contract</strong>, low-level implements it.</li>
+</ul>
+<h2 id="the-problem-dip-prevents">The problem DIP prevents</h2>
+<ul>
+<li>High-level code directly tied to a concrete dependency (e.g., <code>EmailService -&gt; GmailClient</code>):
+<ul>
+<li>switching Gmail → Outlook forces edits across business code (constructors + method calls)</li>
+<li>supporting multiple providers becomes <strong>if/else soup</strong></li>
+<li>hard to test without real providers</li>
+</ul>
+</li>
+</ul>
+<h2 id="example-bad-→-good">Example (bad → good)</h2>
+<h3 id="bad-business-logic-depends-on-gmail-details">Bad (business logic depends on Gmail details)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">GmailClient</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">sendGmail</span><span class="token punctuation">(</span>String to<span class="token punctuation">,</span> String subject<span class="token punctuation">,</span> String body<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* ... */</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">EmailService</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> GmailClient gmailClient <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">GmailClient</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// hard dependency</span>
+
+  <span class="token keyword">void</span> <span class="token function">sendWelcomeEmail</span><span class="token punctuation">(</span>String email<span class="token punctuation">,</span> String name<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    gmailClient<span class="token punctuation">.</span><span class="token function">sendGmail</span><span class="token punctuation">(</span>email<span class="token punctuation">,</span> <span class="token string">"Welcome, "</span> <span class="token operator">+</span> name <span class="token operator">+</span> <span class="token string">"!"</span><span class="token punctuation">,</span> <span class="token string">"Thanks for signing up..."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">void</span> <span class="token function">sendPasswordResetEmail</span><span class="token punctuation">(</span>String email<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    gmailClient<span class="token punctuation">.</span><span class="token function">sendGmail</span><span class="token punctuation">(</span>email<span class="token punctuation">,</span> <span class="token string">"Reset Your Password"</span><span class="token punctuation">,</span> <span class="token string">"Click the link..."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="good-depend-on-abstraction-inject-implementation">Good (depend on abstraction; inject implementation)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">EmailClient</span> <span class="token punctuation">{</span> <span class="token keyword">void</span> <span class="token function">sendEmail</span><span class="token punctuation">(</span>String to<span class="token punctuation">,</span> String subject<span class="token punctuation">,</span> String body<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span> <span class="token comment">// contract</span>
+
+<span class="token keyword">class</span> <span class="token class-name">GmailClientImpl</span> <span class="token keyword">implements</span> <span class="token class-name">EmailClient</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">sendEmail</span><span class="token punctuation">(</span>String to<span class="token punctuation">,</span> String subject<span class="token punctuation">,</span> String body<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* Gmail-specific */</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">class</span> <span class="token class-name">OutlookClientImpl</span> <span class="token keyword">implements</span> <span class="token class-name">EmailClient</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">sendEmail</span><span class="token punctuation">(</span>String to<span class="token punctuation">,</span> String subject<span class="token punctuation">,</span> String body<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* Outlook-specific */</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">EmailService</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> EmailClient emailClient<span class="token punctuation">;</span>
+
+  <span class="token comment">// DI: dependency provided from outside (constructor injection)</span>
+  <span class="token function">EmailService</span><span class="token punctuation">(</span>EmailClient emailClient<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>emailClient <span class="token operator">=</span> emailClient<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+  <span class="token keyword">void</span> <span class="token function">sendWelcomeEmail</span><span class="token punctuation">(</span>String email<span class="token punctuation">,</span> String name<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    emailClient<span class="token punctuation">.</span><span class="token function">sendEmail</span><span class="token punctuation">(</span>email<span class="token punctuation">,</span> <span class="token string">"Welcome, "</span> <span class="token operator">+</span> name <span class="token operator">+</span> <span class="token string">"!"</span><span class="token punctuation">,</span> <span class="token string">"Thanks for signing up..."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">void</span> <span class="token function">sendPasswordResetEmail</span><span class="token punctuation">(</span>String email<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    emailClient<span class="token punctuation">.</span><span class="token function">sendEmail</span><span class="token punctuation">(</span>email<span class="token punctuation">,</span> <span class="token string">"Your Password Reset Request"</span><span class="token punctuation">,</span> <span class="token string">"Click the link..."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h2 id="why-dip-matters">Why DIP matters</h2>
+<ul>
+<li><strong>Decoupling</strong>: business logic doesn’t care about provider specifics</li>
+<li><strong>Flexibility/extensibility</strong>: swap/add providers by adding new implementations</li>
+<li><strong>Testability</strong>: mock <code>EmailClient</code> easily</li>
+<li><strong>Maintainability</strong>: provider internal changes don’t ripple into services (if contract stays stable)</li>
+<li><strong>Parallel work</strong>: teams can build high-level logic + low-level implementations independently once contract exists</li>
+</ul>
+<h2 id="common-pitfalls-1">Common pitfalls</h2>
+<ul>
+<li><strong>Over-abstraction</strong>: interfaces for everything (especially stable internals) → clutter
+<ul>
+<li>use abstractions when things vary, are external, or need mocking in tests</li>
+</ul>
+</li>
+<li><strong>Leaky abstractions</strong>: interface exposes provider-specific knobs (e.g., <code>configureGmail...</code>) → defeats decoupling</li>
+<li><strong>Interface owned by low-level module</strong>: high-level depends on implementation’s “territory”
+<ul>
+<li>contract should live with the <strong>client/high-level</strong> or a neutral shared module</li>
+</ul>
+</li>
+<li><strong>No real injection</strong>: depending on interface but still <code>new GmailClient()</code> inside → still coupled</li>
+</ul>
+<h2 id="dip-vs-di-vs-ioc-quick">DIP vs DI vs IoC (quick)</h2>
+<ul>
+<li><strong>DIP</strong>: principle (“depend on abstractions”)</li>
+<li><strong>DI (Dependency Injection)</strong>: technique to achieve DIP (pass dependencies in)</li>
+<li><strong>IoC</strong>: broader idea (framework/container controls wiring/lifecycle); DIP is one way to support IoC</li>
+</ul>
+</div>
+</body>
+
+</html>

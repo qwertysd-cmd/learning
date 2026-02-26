@@ -1,0 +1,1036 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Communication Patterns (Asynchronous)</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="synchronous-vs-asynchronous-communication">Synchronous vs Asynchronous Communication</h1>
+<ul>
+<li>This choice shapes system <strong>latency, reliability, scalability</strong>, and failure behavior.</li>
+<li>Most real systems use a <strong>hybrid</strong>: sync for user-facing critical steps, async for background work.</li>
+</ul>
+<hr>
+<h2 id="synchronous-communication-requestresponse">Synchronous Communication (request/response)</h2>
+<ul>
+<li>Caller sends a request and <strong>waits (blocks)</strong> for a response.</li>
+<li>Common examples: <strong>HTTP REST</strong>, <strong>gRPC</strong>, DB queries.</li>
+</ul>
+<h3 id="how-it-works">How it works</h3>
+<ol>
+<li>Client sends request</li>
+<li>Client waits</li>
+<li>Server processes</li>
+<li>Server replies</li>
+<li>Client continues</li>
+</ol>
+<h3 id="example-balance-check">Example (balance check)</h3>
+<p>Mobile App → API Gateway → Account Service → DB → response returned back through the chain.</p>
+<ul>
+<li>Total latency ≈ sum of each hop’s latency.</li>
+</ul>
+<h3 id="advantages">Advantages</h3>
+<ul>
+<li><strong>Simple mental model</strong>: request in → response out.</li>
+<li><strong>Immediate feedback</strong>: caller knows success/failure right away.</li>
+<li><strong>Strong consistency</strong> (often): once it returns, everyone agrees on outcome.</li>
+<li><strong>Straightforward error propagation</strong>: errors bubble up naturally.</li>
+<li>Familiar tooling and debugging.</li>
+</ul>
+<h3 id="disadvantages">Disadvantages</h3>
+<ul>
+<li><strong>Tight coupling</strong>: caller depends on callee being up and compatible.</li>
+<li><strong>Blocking</strong>: threads/resources tied up while waiting.</li>
+<li><strong>Cascading failures</strong>: slow/downstream dependency can take caller down too.</li>
+<li><strong>Latency accumulation</strong>: chained calls add up quickly.</li>
+<li><strong>Availability drops in series</strong>:
+<ul>
+<li>If A→B→C and each is 99.9%, overall ≈ <code>0.999^3 ≈ 99.7%</code> (worse than each individual service).</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="asynchronous-communication-message-based">Asynchronous Communication (message-based)</h2>
+<ul>
+<li>Sender publishes a message and <strong>does not wait</strong> for the receiver to finish processing.</li>
+<li>A broker (queue/topic) buffers messages; receivers process when ready.</li>
+</ul>
+<h3 id="how-it-works-1">How it works</h3>
+<ol>
+<li>Sender publishes message to <strong>queue/topic</strong></li>
+<li>Broker acknowledges storage (sender can move on)</li>
+<li>Receiver consumes later</li>
+<li>Receiver processes</li>
+<li>Receiver acknowledges completion</li>
+</ol>
+<h3 id="example-order-processing">Example (order processing)</h3>
+<ul>
+<li>User-facing path: Order Service saves order and returns <strong>Order ID</strong> quickly.</li>
+<li>Background: Inventory reservation, payment processing, email notification happen asynchronously.</li>
+<li>If email service is slow/down, user still gets a response; messages queue up.</li>
+</ul>
+<h3 id="advantages-1">Advantages</h3>
+<ul>
+<li><strong>Loose coupling</strong>: sender doesn’t need receiver online at the same moment.</li>
+<li><strong>Higher resilience/availability</strong>: downstream outages don’t necessarily fail the request path.</li>
+<li><strong>Load leveling</strong>: absorbs spikes (flash sales) and smooths processing.</li>
+<li><strong>Scales well</strong>: add consumers to increase throughput.</li>
+<li><strong>Prevents cascading failures</strong> (when designed properly).</li>
+<li><strong>Parallelism</strong>: multiple consumers process in parallel.</li>
+</ul>
+<h3 id="disadvantages-1">Disadvantages</h3>
+<ul>
+<li><strong>Eventual consistency</strong>: system may be temporarily inconsistent.</li>
+<li><strong>Harder debugging/tracing</strong>: flows are distributed over time.</li>
+<li><strong>No immediate end-result</strong>: sender only knows message was accepted, not that it succeeded.</li>
+<li><strong>Ordering issues</strong>: messages can arrive out of order.</li>
+<li><strong>Duplicates</strong>: at-least-once delivery means you must handle reprocessing.</li>
+<li><strong>Extra infrastructure</strong>: broker + ops overhead.</li>
+</ul>
+<h3 id="eventual-consistency-example-what-it-looks-like">Eventual consistency example (what it looks like)</h3>
+<ul>
+<li>Order is <code>pending</code> right after save.</li>
+<li>Inventory processes <code>OrderPlaced</code> later and reserves stock.</li>
+<li>Eventually order becomes <code>confirmed</code>.</li>
+<li>During the gap: different services see different states.</li>
+</ul>
+<hr>
+<h2 id="when-to-use-which">When to use which</h2>
+<h3 id="use-synchronous-when">Use synchronous when</h3>
+<ul>
+<li>You need an <strong>immediate answer</strong> to proceed (user waiting).</li>
+<li>Strong consistency is required (auth, balance checks, inventory validation before purchase).</li>
+<li>Operation is fast and simple.</li>
+<li>System is small and complexity budget is low.</li>
+</ul>
+<p>Examples:</p>
+<ul>
+<li>login/auth check</li>
+<li>fetch profile/search results</li>
+<li>validate payment method before confirming purchase</li>
+</ul>
+<h3 id="use-asynchronous-when">Use asynchronous when</h3>
+<ul>
+<li>Work can be <strong>deferred</strong> (email, analytics, indexing).</li>
+<li>You want resilience to downstream failures (retry later).</li>
+<li>Traffic is spiky and needs buffering.</li>
+<li>Multiple services must react to the same event (fanout).</li>
+<li>Work is slow (video encoding, report generation).</li>
+</ul>
+<p>Examples:</p>
+<ul>
+<li>send confirmation email</li>
+<li>update search index</li>
+<li>analytics events</li>
+<li>background processing pipelines</li>
+</ul>
+<hr>
+<h2 id="common-patterns">Common patterns</h2>
+<ul>
+<li><strong>Request–Response (sync)</strong>: classic HTTP/gRPC call.</li>
+<li><strong>Fire-and-forget (async)</strong>: log/analytics/audit events where sender doesn’t need result.</li>
+<li><strong>Request–Async Response</strong>: enqueue a job now, receive result later (response queue + correlation id).</li>
+<li><strong>Publish–Subscribe</strong>: one event triggers multiple independent consumers.</li>
+</ul>
+<hr>
+<h2 id="real-world-architecture-e-commerce-hybrid">Real-world architecture (e-commerce hybrid)</h2>
+<h3 id="sync-user-facing">Sync (user-facing)</h3>
+<ul>
+<li>checkout → validate cart/pricing → create order → return order id</li>
+</ul>
+<h3 id="async-background">Async (background)</h3>
+<ul>
+<li>publish <code>OrderPlaced</code></li>
+<li>inventory/payment/shipping/email/analytics consume independently</li>
+<li>slow consumers don’t block checkout path</li>
+</ul>
+<hr>
+<h2 id="summary">Summary</h2>
+<ul>
+<li><strong>Sync</strong>: simpler + immediate, but coupling and availability-in-series can hurt.</li>
+<li><strong>Async</strong>: resilient + scalable, but adds complexity and eventual consistency.</li>
+<li>The best systems combine both: sync for the minimum critical path, async for everything that can be delayed.</li>
+</ul>
+<h1 id="message-queues">Message Queues</h1>
+<ul>
+<li>A <strong>message queue</strong> enables <strong>asynchronous communication</strong> between system components.</li>
+<li>It sits in the middle as an <strong>intermediary</strong>: producers send messages to the queue; consumers read and process them.</li>
+<li>Key benefit: producers and consumers don’t need to know about each other or be online at the same time → <strong>decoupled architecture</strong>.</li>
+</ul>
+<hr>
+<h2 id="core-components-of-a-message-queue">1. Core Components of a Message Queue</h2>
+<ol>
+<li>
+<p><strong>Producer / Publisher</strong></p>
+<ul>
+<li>Creates and sends messages to the queue.</li>
+<li>Doesn’t care whether consumers are currently available.</li>
+</ul>
+</li>
+<li>
+<p><strong>Consumer / Subscriber</strong></p>
+<ul>
+<li>Retrieves messages from the queue and processes them.</li>
+<li>Can scale horizontally (multiple consumers) to increase throughput.</li>
+</ul>
+</li>
+<li>
+<p><strong>Queue</strong></p>
+<ul>
+<li>Data structure that holds messages until they’re consumed.</li>
+<li>May support ordering, priority, partitioning, etc. depending on system.</li>
+</ul>
+</li>
+<li>
+<p><strong>Broker / Queue Manager</strong></p>
+<ul>
+<li>The middleware/service that manages queues and message delivery.</li>
+<li>Responsible for routing, persistence, retries, acknowledgments, etc.</li>
+</ul>
+</li>
+<li>
+<p><strong>Message</strong></p>
+<ul>
+<li>The unit being transmitted.</li>
+<li>Contains:
+<ul>
+<li><strong>payload</strong> (the business data)</li>
+<li><strong>metadata</strong> (headers, timestamps, IDs, priority, etc.)</li>
+</ul>
+</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="how-do-message-queues-work">2. How Do Message Queues Work?</h2>
+<ol>
+<li>
+<p><strong>Message creation</strong></p>
+<ul>
+<li>Producer generates message (payload + metadata).</li>
+</ul>
+</li>
+<li>
+<p><strong>Enqueue</strong></p>
+<ul>
+<li>Producer publishes message to the queue.</li>
+</ul>
+</li>
+<li>
+<p><strong>Storage</strong></p>
+<ul>
+<li>Queue stores message:
+<ul>
+<li><strong>persistent</strong> (survives broker restart; safer)</li>
+<li>or <strong>transient</strong> (faster; can be lost)</li>
+</ul>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>Dequeue</strong></p>
+<ul>
+<li>Consumer retrieves message for processing.</li>
+<li>Depending on system: FIFO order, priority-based, or parallelized.</li>
+</ul>
+</li>
+<li>
+<p><strong>Acknowledgment (ACK)</strong></p>
+<ul>
+<li>After processing, consumer signals success to broker.</li>
+</ul>
+</li>
+<li>
+<p><strong>Deletion</strong></p>
+<ul>
+<li>Broker removes message only after successful ACK (prevents reprocessing).</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="types-of-message-queues">3. Types of Message Queues</h2>
+<ol>
+<li>
+<p><strong>Point-to-Point (P2P)</strong></p>
+<ul>
+<li>One message is processed by <strong>one</strong> consumer.</li>
+<li>Typical for background jobs/task queues.</li>
+</ul>
+</li>
+<li>
+<p><strong>Publish/Subscribe (Pub/Sub)</strong></p>
+<ul>
+<li>Producer publishes to a <strong>topic</strong>.</li>
+<li>Multiple consumers can subscribe and each receives the event.</li>
+<li>Good for broadcasting events (notifications, event-driven architectures).</li>
+</ul>
+</li>
+<li>
+<p><strong>Priority Queue</strong></p>
+<ul>
+<li>Messages have priorities; higher priority processed first.</li>
+<li>Useful for urgent tasks (payments/fraud checks vs normal tasks).</li>
+</ul>
+</li>
+<li>
+<p><strong>Dead Letter Queue (DLQ)</strong></p>
+<ul>
+<li>Special queue for messages that repeatedly fail processing.</li>
+<li>Used for debugging, isolation of poison messages, and manual replay.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="advantages-of-using-message-queues">4. Advantages of Using Message Queues</h2>
+<ul>
+<li><strong>Decoupling</strong>: producers/consumers evolve independently.</li>
+<li><strong>Asynchronous processing</strong>: producer doesn’t block waiting for work to finish.</li>
+<li><strong>Load balancing</strong>: multiple consumers share work.</li>
+<li><strong>Fault tolerance</strong>: persistent queues avoid data loss; enable retries.</li>
+<li><strong>Scalability</strong>: add consumers to handle more throughput.</li>
+<li><strong>Throttling / load leveling</strong>: absorb spikes and process at steady rate.</li>
+</ul>
+<hr>
+<h2 id="when-to-use-message-queues">5. When to Use Message Queues</h2>
+<ol>
+<li>
+<p><strong>Microservices communication</strong></p>
+<ul>
+<li>Avoid tight coupling and cascading failures via async messaging.</li>
+</ul>
+</li>
+<li>
+<p><strong>Background processing</strong></p>
+<ul>
+<li>Offload slow tasks (emails, image processing) so user-facing APIs stay fast.</li>
+</ul>
+</li>
+<li>
+<p><strong>Event-driven architectures</strong></p>
+<ul>
+<li>Broadcast events to multiple services using pub/sub topics.</li>
+</ul>
+</li>
+<li>
+<p><strong>Load leveling</strong></p>
+<ul>
+<li>Handle bursts (flash sales) by buffering requests and draining steadily.</li>
+</ul>
+</li>
+<li>
+<p><strong>Reliable communication</strong></p>
+<ul>
+<li>Ensure delivery despite temporary failures; retry safely later.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="best-practices-for-implementing-message-queues">6. Best Practices for Implementing Message Queues</h2>
+<ul>
+<li><strong>Idempotency</strong>
+<ul>
+<li>Consumers must tolerate duplicates (many systems deliver at-least-once).</li>
+</ul>
+</li>
+<li><strong>Message durability</strong>
+<ul>
+<li>Choose persistent vs transient based on criticality.</li>
+</ul>
+</li>
+<li><strong>Error handling</strong>
+<ul>
+<li>Retries with backoff, move failures to <strong>DLQ</strong>, alert on repeated failures.</li>
+</ul>
+</li>
+<li><strong>Security</strong>
+<ul>
+<li>AuthN/AuthZ, encryption in transit/at rest where needed.</li>
+</ul>
+</li>
+<li><strong>Monitoring</strong>
+<ul>
+<li>Track throughput, queue length, consumer lag, retry/DLQ counts.</li>
+</ul>
+</li>
+<li><strong>Scalability planning</strong>
+<ul>
+<li>Add consumers, partition queues/topics, or use distributed systems as load grows.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="popular-message-queue-systems">7. Popular Message Queue Systems</h2>
+<ul>
+<li><strong>RabbitMQ</strong>: classic broker (AMQP), reliable, feature-rich.</li>
+<li><strong>Apache Kafka</strong>: distributed log/streaming platform for high volume event pipelines.</li>
+<li><strong>Amazon SQS</strong>: managed AWS queue, scalable, simple ops.</li>
+<li><strong>Google Cloud Pub/Sub</strong>: managed pub/sub for event-driven systems.</li>
+<li><strong>Redis Streams</strong>: lightweight, high-performance in-memory streams/queues.</li>
+<li><strong>ActiveMQ</strong>: enterprise-oriented broker supporting multiple protocols.</li>
+</ul>
+<hr>
+<h2 id="conclusion">8. Conclusion</h2>
+<ul>
+<li>Message queues are a core building block for <strong>async</strong>, <strong>decoupled</strong>, <strong>scalable</strong>, and <strong>fault-tolerant</strong> systems.</li>
+<li>They shine for background work, event propagation, and spike absorption—but require good practices (idempotency, retries, DLQs, monitoring) to run reliably.</li>
+</ul>
+<h1 id="publish–subscribe-pubsub">Publish–Subscribe (Pub/Sub)</h1>
+<ul>
+<li><strong>Pub/Sub</strong> is a messaging pattern where a <strong>publisher</strong> sends messages to a <strong>topic</strong>, and <strong>all subscribers</strong> to that topic receive a copy.</li>
+<li>It’s used when <strong>multiple services</strong> must react to the same event (OrderPlaced → inventory, email, analytics, fraud…).</li>
+<li>Foundation for <strong>event-driven architecture</strong> and loose coupling at scale.</li>
+</ul>
+<hr>
+<h2 id="what-is-publish-subscribe">What is Publish-Subscribe?</h2>
+<ul>
+<li>Publisher emits an event to a <strong>topic/channel</strong>.</li>
+<li>The broker delivers that event to <strong>every subscription</strong> (fanout), not just one consumer.</li>
+</ul>
+<h3 id="pubsub-vs-message-queue-key-differences">Pub/Sub vs Message Queue (key differences)</h3>
+
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Message Queue</th>
+<th>Pub/Sub</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Delivery</td>
+<td>1 message → 1 consumer</td>
+<td>1 message → all subscribers</td>
+</tr>
+<tr>
+<td>Purpose</td>
+<td>task distribution/work queue</td>
+<td>event notification/fanout</td>
+</tr>
+<tr>
+<td>Consumption</td>
+<td>removing from queue finishes it</td>
+<td>each subscriber gets its own copy</td>
+</tr>
+<tr>
+<td>Coupling</td>
+<td>producer may know consumer patterns</td>
+<td>publisher doesn’t know subscribers</td>
+</tr>
+</tbody>
+</table><hr>
+<h2 id="core-concepts">Core Concepts</h2>
+<h3 id="publishers">Publishers</h3>
+<ul>
+<li>Produce messages/events and publish to topics.</li>
+<li>Don’t care who consumes or how many consumers exist.</li>
+</ul>
+<h3 id="topics">Topics</h3>
+<ul>
+<li>Named channels organizing messages (e.g., <code>orders.placed</code>, <code>users.registered</code>).</li>
+<li>May support partitioning/filtering depending on platform.</li>
+</ul>
+<h3 id="subscribers">Subscribers</h3>
+<ul>
+<li>Register interest in a topic (directly or via a subscription).</li>
+<li>Each processes messages independently.</li>
+</ul>
+<h3 id="messages">Messages</h3>
+<ul>
+<li>Typically contain:
+<ul>
+<li><strong>payload</strong> (data)</li>
+<li><strong>metadata</strong> (message_id, timestamp, headers)</li>
+<li><strong>attributes</strong> (for filtering/routing)<br>
+Example:</li>
+</ul>
+</li>
+</ul>
+<pre class=" language-json"><code class="prism  language-json"><span class="token punctuation">{</span>
+  <span class="token string">"message_id"</span><span class="token punctuation">:</span> <span class="token string">"msg-abc123"</span><span class="token punctuation">,</span>
+  <span class="token string">"topic"</span><span class="token punctuation">:</span> <span class="token string">"order-events"</span><span class="token punctuation">,</span>
+  <span class="token string">"timestamp"</span><span class="token punctuation">:</span> <span class="token string">"2024-01-15T10:30:00Z"</span><span class="token punctuation">,</span>
+  <span class="token string">"attributes"</span><span class="token punctuation">:</span> <span class="token punctuation">{</span> <span class="token string">"region"</span><span class="token punctuation">:</span> <span class="token string">"us-east"</span><span class="token punctuation">,</span> <span class="token string">"priority"</span><span class="token punctuation">:</span> <span class="token string">"high"</span> <span class="token punctuation">}</span><span class="token punctuation">,</span>
+  <span class="token string">"payload"</span><span class="token punctuation">:</span> <span class="token punctuation">{</span> <span class="token string">"event"</span><span class="token punctuation">:</span> <span class="token string">"order_placed"</span><span class="token punctuation">,</span> <span class="token string">"order_id"</span><span class="token punctuation">:</span> <span class="token string">"12345"</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<hr>
+<h2 id="how-pubsub-works">How Pub/Sub Works</h2>
+<h3 id="basic-flow">Basic flow</h3>
+<ol>
+<li>Publisher publishes message to topic.</li>
+<li>Topic/broker acknowledges receipt.</li>
+<li>Broker <strong>fans out</strong> message to each subscriber/subscription.</li>
+<li>Each subscriber processes and <strong>ACKs independently</strong>.</li>
+</ol>
+<h3 id="push-vs-pull-delivery">Push vs Pull delivery</h3>
+<ul>
+<li><strong>Push</strong>: broker pushes to subscriber endpoint
+<ul>
+<li>lower latency, but backpressure is harder.</li>
+</ul>
+</li>
+<li><strong>Pull</strong>: subscriber polls/pulls messages
+<ul>
+<li>subscriber controls rate (natural backpressure), but adds polling latency.</li>
+</ul>
+</li>
+</ul>
+
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Push</th>
+<th>Pull</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Latency</td>
+<td>low</td>
+<td>higher</td>
+</tr>
+<tr>
+<td>Rate control</td>
+<td>broker-driven</td>
+<td>subscriber-driven</td>
+</tr>
+<tr>
+<td>Backpressure</td>
+<td>harder</td>
+<td>natural</td>
+</tr>
+<tr>
+<td>Use case</td>
+<td>real-time delivery</td>
+<td>batch/rate control</td>
+</tr>
+</tbody>
+</table><hr>
+<h2 id="message-fanout">Message Fanout</h2>
+<h3 id="simple-fanout">Simple fanout</h3>
+<ul>
+<li>Every subscriber receives every message.</li>
+</ul>
+<h3 id="filtered-fanout">Filtered fanout</h3>
+<ul>
+<li>Subscribers get only matching messages (often by attributes or type).</li>
+<li>Example:
+<ul>
+<li>Inventory subscribes only to <code>type=placed</code></li>
+<li>Notification subscribes only to <code>type=shipped</code></li>
+<li>Analytics subscribes to all</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="topic-structures">Topic Structures</h2>
+<h3 id="flat-topics">Flat topics</h3>
+<ul>
+<li><code>orders</code>, <code>users</code>, <code>payments</code></li>
+<li>Simple but can get messy at scale.</li>
+</ul>
+<h3 id="hierarchical-topics">Hierarchical topics</h3>
+<ul>
+<li><code>orders/placed</code>, <code>orders/shipped</code>, <code>users/registered</code></li>
+<li>Often supports wildcard subscriptions like <code>orders/*</code>.</li>
+</ul>
+<h3 id="single-topic--event-type-field">Single topic + event type field</h3>
+<ul>
+<li>Everything goes to <code>events</code>, and message contains <code>type: "order.placed"</code>.</li>
+<li>Filtering is done by message content/attributes rather than topic name.</li>
+</ul>
+<hr>
+<h2 id="subscriber-patterns">Subscriber Patterns</h2>
+<h3 id="exclusive-subscription">Exclusive subscription</h3>
+<ul>
+<li>One subscription handled by one consumer instance (often for stateful processing).</li>
+</ul>
+<h3 id="shared-subscription-competing-consumers">Shared subscription (competing consumers)</h3>
+<ul>
+<li>Multiple instances share one subscription; messages are load-balanced among them.</li>
+<li>Common pattern:
+<ul>
+<li><strong>fanout across services</strong> (each service has its own subscription)</li>
+<li><strong>load balancing within a service</strong> (many instances in the same subscription)</li>
+</ul>
+</li>
+</ul>
+<h3 id="durable-vs-ephemeral-subscriptions">Durable vs Ephemeral subscriptions</h3>
+<ul>
+<li><strong>Durable</strong>: broker stores messages until ACK; disconnect → backlog accumulates.</li>
+<li><strong>Ephemeral</strong>: only online subscribers receive; offline means missed events.</li>
+</ul>
+<hr>
+<h2 id="popular-pubsub-implementations-and-how-they-differ">Popular Pub/Sub Implementations (and how they differ)</h2>
+<h3 id="apache-kafka">Apache Kafka</h3>
+<ul>
+<li>Distributed <strong>log</strong> (not just a queue):
+<ul>
+<li>messages persist for retention period</li>
+<li>consumers track offsets (can replay)</li>
+<li>partitions enable parallelism</li>
+<li>consumer groups = load balancing within a subscription</li>
+</ul>
+</li>
+<li>Best for: event streaming, pipelines, event sourcing.</li>
+</ul>
+<h3 id="aws-sns">AWS SNS</h3>
+<ul>
+<li>Managed fanout service:
+<ul>
+<li>many subscriber types (SQS, Lambda, HTTP, email/SMS)</li>
+<li>attribute filtering</li>
+<li>generally “fire-and-forget” (no long retention like Kafka)</li>
+</ul>
+</li>
+<li>Best for: AWS-native fanout + notifications.</li>
+</ul>
+<h3 id="google-cloud-pubsub">Google Cloud Pub/Sub</h3>
+<ul>
+<li>Managed pub/sub with:
+<ul>
+<li>at-least-once delivery (push/pull)</li>
+<li>retention (up to days), replay via seek</li>
+<li>ordering keys (optional per key)</li>
+<li>DLQ support</li>
+</ul>
+</li>
+<li>Best for: global scale pub/sub with managed ops.</li>
+</ul>
+<h3 id="redis-pubsub">Redis Pub/Sub</h3>
+<ul>
+<li>In-memory, very fast, simple</li>
+<li>No persistence/ACK/replay</li>
+<li>Best for: cache invalidation, lightweight realtime where loss is acceptable.</li>
+</ul>
+<hr>
+<h2 id="common-patterns-1">Common Patterns</h2>
+<ol>
+<li>
+<p><strong>Event notification</strong></p>
+<ul>
+<li>publish <code>OrderPlaced</code>, subscribers do their own logic.</li>
+</ul>
+</li>
+<li>
+<p><strong>Fan-out to queues</strong></p>
+<ul>
+<li>pub/sub distributes to each service’s <strong>own queue</strong> (reliability + backpressure).</li>
+<li>Example: SNS → SQS per consumer.</li>
+</ul>
+</li>
+<li>
+<p><strong>Event sourcing</strong></p>
+<ul>
+<li>store state changes as append-only events; subscribers build read models.</li>
+</ul>
+</li>
+<li>
+<p><strong>CQRS</strong></p>
+<ul>
+<li>write side emits events; read side builds optimized query models.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="design-considerations-what-bites-you">Design Considerations (what bites you)</h2>
+<h3 id="ordering">Ordering</h3>
+<ul>
+<li>Most systems do <strong>not</strong> guarantee global ordering.</li>
+<li>Usually only per:
+<ul>
+<li>partition/key (Kafka)</li>
+<li>ordering key (GCP Pub/Sub)</li>
+</ul>
+</li>
+<li>If ordering matters:
+<ul>
+<li>include <code>eventTime</code>, <code>sequenceNumber</code>, or <code>version</code></li>
+<li>tolerate out-of-order updates (ignore stale, last-write-wins, small reorder buffer)</li>
+</ul>
+</li>
+</ul>
+<h3 id="at-least-once-delivery-duplicates">At-least-once delivery (duplicates)</h3>
+<ul>
+<li>Common guarantee: messages may be delivered more than once.</li>
+<li>Consumers must be <strong>idempotent</strong>:
+<ul>
+<li>dedupe by message_id with TTL</li>
+<li>DB upserts</li>
+<li>design operations to be idempotent (“set status=SHIPPED”)</li>
+</ul>
+</li>
+</ul>
+<h3 id="subscriber-failure--retries--dlq">Subscriber failure + retries + DLQ</h3>
+<ul>
+<li>Use bounded retries + exponential backoff.</li>
+<li>Poison messages → DLQ for investigation.</li>
+<li>Monitor lag, retry rates, DLQ rates.</li>
+</ul>
+<h3 id="schema-evolution">Schema evolution</h3>
+<ul>
+<li>Prefer additive changes.</li>
+<li>Version events, use schema registry when possible.</li>
+<li>Document breaking changes and migration plan.</li>
+</ul>
+<hr>
+<h2 id="real-world-architecture-notification-system-example">Real-World Architecture (notification system example)</h2>
+<ul>
+<li>Producers emit events (OrderPlaced, PasswordReset, PaymentFailed) to a topic.</li>
+<li>A router decides channels.</li>
+<li>Each channel has its own queue and worker pool (email/SMS/push) for independent scaling and reliability.</li>
+<li>Producers remain decoupled from channel implementation.</li>
+</ul>
+<hr>
+<h2 id="summary-1">Summary</h2>
+<ul>
+<li>Pub/Sub = <strong>broadcast events</strong> to all interested subscribers.</li>
+<li>It enables event-driven systems with loose coupling, fanout, and independent scaling.</li>
+<li>Real-world success depends on handling <strong>ordering, duplicates, retries/DLQs, and schema evolution</strong>.</li>
+</ul>
+<h1 id="dead-letter-queues-dlq">Dead Letter Queues (DLQ)</h1>
+<h2 id="what-is-a-dead-letter-queue">What is a Dead Letter Queue?</h2>
+<ul>
+<li>A <strong>Dead Letter Queue (DLQ)</strong> is a separate queue used to store messages that <strong>cannot be processed successfully</strong>.</li>
+<li>Purpose: isolate <strong>poison messages</strong> (bad/unprocessable events) so they don’t:
+<ul>
+<li>block the main queue</li>
+<li>get retried forever</li>
+<li>waste resources with infinite failures</li>
+</ul>
+</li>
+</ul>
+<h3 id="basic-flow-1">Basic flow</h3>
+<ol>
+<li>Message lands in the <strong>main queue</strong></li>
+<li>Consumer processes it</li>
+<li>If it fails → message is retried (at-least-once semantics)</li>
+<li>After <strong>max retries / max age</strong> → message is moved to <strong>DLQ</strong></li>
+<li>Main queue continues processing other messages</li>
+</ol>
+<hr>
+<h2 id="why-messages-end-up-in-dlqs">Why Messages End Up in DLQs</h2>
+<p>Common causes (usually “permanent” failures where retries won’t help):</p>
+<ul>
+<li><strong>Bad payload / schema issues</strong>
+<ul>
+<li>missing required fields, invalid format, wrong type</li>
+</ul>
+</li>
+<li><strong>Business rule failures</strong>
+<ul>
+<li>references a resource that doesn’t exist (orderId not found)</li>
+<li>invalid state transitions (already refunded)</li>
+</ul>
+</li>
+<li><strong>Non-idempotent side effects</strong>
+<ul>
+<li>duplicates cause conflicts when handler isn’t idempotent</li>
+</ul>
+</li>
+<li><strong>Version/skew problems</strong>
+<ul>
+<li>producer changed event format; consumer not updated</li>
+</ul>
+</li>
+<li><strong>Permission/config issues</strong>
+<ul>
+<li>wrong credentials, missing env config (often appears permanent until fixed)</li>
+</ul>
+</li>
+<li><strong>“Poison message” logic bugs</strong>
+<ul>
+<li>code path always throws for this message type</li>
+</ul>
+</li>
+</ul>
+<p>(Transient failures like brief DB outage should be handled by retries/backoff and ideally <em>not</em> end in DLQ unless limits are exceeded.)</p>
+<hr>
+<h2 id="dlq-message-anatomy-what-to-store-with-the-message">DLQ Message Anatomy (what to store with the message)</h2>
+<p>A DLQ message should carry enough context to debug and recover:</p>
+<ul>
+<li><strong>original payload</strong> (raw message)</li>
+<li><strong>message id / event id</strong> (for dedupe)</li>
+<li><strong>topic/queue name</strong></li>
+<li><strong>attempt count</strong> and timestamps (first seen, last attempt)</li>
+<li><strong>error info</strong> (exception, reason code, stack trace pointer—not necessarily full stack)</li>
+<li><strong>consumer/service version</strong> (helps detect “old consumer” issues)</li>
+<li>optional: headers/attributes (tenant, region, priority)</li>
+</ul>
+<p>Goal: make DLQ messages <em>actionable</em> without needing to reconstruct context manually.</p>
+<hr>
+<h2 id="handling-dlq-messages-recovery-workflow">Handling DLQ Messages (recovery workflow)</h2>
+<ol>
+<li><strong>Inspect + classify</strong>
+<ul>
+<li>Is it a <strong>permanent data issue</strong> (fix payload) or a <strong>system bug</strong> (fix code) or a <strong>config issue</strong>?</li>
+</ul>
+</li>
+<li><strong>Fix root cause</strong>
+<ul>
+<li>update consumer, correct config, or repair data</li>
+</ul>
+</li>
+<li><strong>Replay safely</strong>
+<ul>
+<li>re-publish to main queue (or a “replay queue”)</li>
+<li>ensure consumer is <strong>idempotent</strong> before replay to avoid duplicates</li>
+</ul>
+</li>
+<li><strong>Decide final disposition</strong>
+<ul>
+<li>if truly unprocessable: archive + mark as rejected with reason (don’t loop forever)</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="dlq-architecture-patterns">DLQ Architecture Patterns</h2>
+<ul>
+<li><strong>Per-queue DLQ</strong>
+<ul>
+<li>each main queue has its own DLQ (clean ownership and debugging).</li>
+</ul>
+</li>
+<li><strong>Central DLQ</strong>
+<ul>
+<li>one DLQ for many streams (simpler infra, harder triage).</li>
+</ul>
+</li>
+<li><strong>Retry queue + DLQ</strong>
+<ul>
+<li>main queue → retry queue(s) with backoff delays → DLQ after max attempts.</li>
+</ul>
+</li>
+<li><strong>Quarantine / replay pipeline</strong>
+<ul>
+<li>DLQ → manual/automated repair → replay queue → main processing.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="best-practices">Best Practices</h2>
+<ul>
+<li><strong>Bound retries</strong> + exponential backoff + jitter (avoid retry storms).</li>
+<li>Make consumers <strong>idempotent</strong> (DLQ replay depends on this).</li>
+<li>Set clear DLQ policies:
+<ul>
+<li>max attempts, max age, what errors are retryable vs not.</li>
+</ul>
+</li>
+<li><strong>Alerting &amp; monitoring</strong>
+<ul>
+<li>DLQ size growth, DLQ rate, top failure reasons, consumer lag, retry counts.</li>
+</ul>
+</li>
+<li><strong>Don’t auto-replay blindly</strong>
+<ul>
+<li>can re-trigger the same failure or cause duplicate side effects.</li>
+</ul>
+</li>
+<li><strong>Schema/version discipline</strong>
+<ul>
+<li>prefer additive changes; version events; use schema registry when possible.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="summary-2">Summary</h2>
+<ul>
+<li>DLQs prevent poison messages from <strong>stopping the pipeline</strong>.</li>
+<li>They provide a controlled place to <strong>debug, repair, and replay</strong> messages.</li>
+<li>A DLQ is only useful if you pair it with <strong>good metadata, monitoring, and a recovery process</strong>.</li>
+</ul>
+<h1 id="change-data-capture-cdc">Change Data Capture (CDC)</h1>
+<ul>
+<li><strong>CDC</strong> is a pattern to capture <strong>database changes</strong> (INSERT/UPDATE/DELETE) and stream them to downstream systems in (near) real time.</li>
+<li>Replaces slow <strong>batch ETL</strong> with a continuous stream of change events → less staleness and better cross-system consistency.</li>
+<li>Common targets: <strong>search index</strong>, <strong>cache</strong>, <strong>analytics/data lake</strong>, other microservices.</li>
+</ul>
+<hr>
+<h2 id="how-cdc-works">1. How CDC Works</h2>
+<p>CDC has three core stages:</p>
+<ol>
+<li><strong>Monitoring (detect changes)</strong>
+<ul>
+<li>Watch the source DB for changes using:
+<ul>
+<li>timestamps, triggers, or transaction logs (WAL/binlog)</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Capturing (build change events)</strong>
+<ul>
+<li>Create an event with:
+<ul>
+<li>what changed (table/row/key)</li>
+<li>before/after values (if available)</li>
+<li>metadata (timestamp, transaction id, operation type)</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Delivering (publish to consumers)</strong>
+<ul>
+<li>Send the change event to:
+<ul>
+<li>Kafka/topics, queues, streaming pipelines, analytics systems</li>
+</ul>
+</li>
+<li>Consumers update their own stores/views accordingly.</li>
+</ul>
+</li>
+</ol>
+<p>This enables event-driven behavior: systems react <strong>as data changes</strong>, not hours later.</p>
+<hr>
+<h2 id="cdc-implementation-approaches">2. CDC Implementation Approaches</h2>
+<h3 id="timestamp-based-cdc">2.1 Timestamp-Based CDC</h3>
+<p><strong>How it works</strong></p>
+<ul>
+<li>Add <code>last_updated</code> / <code>last_modified</code> column.</li>
+<li>Periodically query: “what changed since last sync?”</li>
+</ul>
+<pre class=" language-sql"><code class="prism  language-sql"><span class="token keyword">SELECT</span> <span class="token operator">*</span> <span class="token keyword">FROM</span> orders <span class="token keyword">WHERE</span> last_updated <span class="token operator">&gt;</span> <span class="token string">'2024-02-15 12:00:00'</span><span class="token punctuation">;</span>
+</code></pre>
+<p><strong>Pros</strong></p>
+<ul>
+<li>Simple, minimal tooling.</li>
+<li>Works with basic SQL; good for small/legacy setups.</li>
+</ul>
+<p><strong>Cons</strong></p>
+<ul>
+<li>Often misses <strong>deletes</strong> (row is gone).</li>
+<li>Frequent polling queries can be expensive at scale (needs indexes).</li>
+<li>Risk of <strong>gaps</strong> due to clock skew or buggy timestamp updates.</li>
+</ul>
+<hr>
+<h3 id="trigger-based-cdc">2.2 Trigger-Based CDC</h3>
+<p><strong>How it works</strong></p>
+<ul>
+<li>DB trigger writes to an <strong>audit/change table</strong> on insert/update/delete.</li>
+</ul>
+<pre class=" language-sql"><code class="prism  language-sql"><span class="token keyword">CREATE</span> <span class="token keyword">TRIGGER</span> order_changes
+<span class="token keyword">AFTER</span> <span class="token keyword">UPDATE</span> <span class="token keyword">ON</span> orders
+<span class="token keyword">FOR EACH ROW</span>
+<span class="token keyword">INSERT</span> <span class="token keyword">INTO</span> order_audit<span class="token punctuation">(</span>order_id<span class="token punctuation">,</span> old_status<span class="token punctuation">,</span> new_status<span class="token punctuation">,</span> changed_at<span class="token punctuation">)</span>
+<span class="token keyword">VALUES</span> <span class="token punctuation">(</span>OLD<span class="token punctuation">.</span>id<span class="token punctuation">,</span> OLD<span class="token punctuation">.</span><span class="token keyword">status</span><span class="token punctuation">,</span> NEW<span class="token punctuation">.</span><span class="token keyword">status</span><span class="token punctuation">,</span> <span class="token function">NOW</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<ul>
+<li>Another process reads the audit table and publishes events.</li>
+</ul>
+<p><strong>Pros</strong></p>
+<ul>
+<li>Captures changes immediately (near real-time).</li>
+<li>Can store before/after values for auditing and debugging.</li>
+<li>Flexible (track only certain columns/events).</li>
+</ul>
+<p><strong>Cons</strong></p>
+<ul>
+<li>Adds overhead to write transactions (trigger runs in the transaction path).</li>
+<li>Schema changes require trigger maintenance.</li>
+<li>High-write systems can suffer due to extra work + growing audit tables.</li>
+</ul>
+<hr>
+<h3 id="log-based-cdc-most-common-in-modern-systems">2.3 Log-Based CDC (most common in modern systems)</h3>
+<p><strong>How it works</strong></p>
+<ul>
+<li>Read database transaction logs:
+<ul>
+<li>Postgres <strong>WAL</strong>, MySQL <strong>binlog</strong>, etc.</li>
+</ul>
+</li>
+<li>Convert log entries into change events and publish downstream.</li>
+<li>Common tooling:
+<ul>
+<li><strong>Debezium</strong> (often with Kafka Connect)</li>
+<li><strong>AWS DMS</strong> (managed CDC/migration)</li>
+</ul>
+</li>
+</ul>
+<p><strong>Pros</strong></p>
+<ul>
+<li>Efficient: uses existing logs (low impact on primary DB).</li>
+<li>Captures <strong>all</strong> operations including deletes.</li>
+<li>Scales well for high-throughput systems.</li>
+<li>Low latency (near real-time).</li>
+</ul>
+<p><strong>Cons</strong></p>
+<ul>
+<li>More complex to set up/operate.</li>
+<li>Depends on DB log access/features.</li>
+<li>Often introduces additional infrastructure (Kafka/connectors).</li>
+</ul>
+<hr>
+<h2 id="real-world-use-cases-of-cdc">3. Real-World Use Cases of CDC</h2>
+<h3 id="microservices-communication">3.1 Microservices communication</h3>
+<ul>
+<li>Services avoid direct calls to replicate state.</li>
+<li>Example: Order DB changes → event stream → Inventory/Shipping/Analytics update their own views.</li>
+</ul>
+<h3 id="event-sourcing-adjacent-use">3.2 Event sourcing (adjacent use)</h3>
+<ul>
+<li>CDC can help produce an event stream from DB changes.</li>
+<li>Useful for audit trails and reconstructing history (especially in finance-like domains).</li>
+</ul>
+<h3 id="data-warehousing--analytics">3.3 Data warehousing / analytics</h3>
+<ul>
+<li>Stream DB changes into warehouse/lake in near real time.</li>
+<li>Enables fresher dashboards and reporting vs nightly ETL.</li>
+</ul>
+<h3 id="cache-invalidation">3.4 Cache invalidation</h3>
+<ul>
+<li>When DB row changes, emit event to invalidate/update cache entries.</li>
+<li>Prevents serving stale content (news/article edits, product updates).</li>
+</ul>
+<hr>
+<h2 id="implementing-cdc-with-debezium-and-kafka-high-level">4. Implementing CDC with Debezium and Kafka (high level)</h2>
+<ul>
+<li><strong>Debezium</strong> reads DB logs and publishes change events into <strong>Kafka topics</strong>.</li>
+</ul>
+<p>Typical steps:</p>
+<ol>
+<li>Run Kafka (and required services).</li>
+<li>Configure a Debezium connector for the DB (host/user/db/table include lists).</li>
+<li>Start connector → it streams changes to Kafka topics.</li>
+<li>Consumers subscribe to topics and apply changes to their target systems.</li>
+</ol>
+<p>Key idea: consumers build “derived systems” (search index/cache/warehouse) from the change stream.</p>
+<hr>
+<h2 id="challenges-and-considerations">5. Challenges and Considerations</h2>
+<ul>
+<li><strong>Schema evolution</strong>
+<ul>
+<li>columns added/changed → consumers must handle versioned schemas; prefer additive changes.</li>
+</ul>
+</li>
+<li><strong>High throughput</strong>
+<ul>
+<li>spikes in DB writes → huge event volume; need backpressure, scaling, and durable brokers.</li>
+</ul>
+</li>
+<li><strong>Ordering</strong>
+<ul>
+<li>consumers must apply events in correct order (often per key/partition/transaction).</li>
+</ul>
+</li>
+<li><strong>Security/compliance</strong>
+<ul>
+<li>CDC can expose sensitive data; enforce encryption, access controls, masking where needed.</li>
+</ul>
+</li>
+<li><strong>Consistency model</strong>
+<ul>
+<li>downstream is usually <strong>eventually consistent</strong> with the source DB (small lag is normal).</li>
+</ul>
+</li>
+</ul>
+</div>
+</body>
+
+</html>

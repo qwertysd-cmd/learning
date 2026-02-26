@@ -1,0 +1,1260 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Structural Design Patterns</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="adapter-pattern">Adapter Pattern</h1>
+<h2 id="definition">Definition</h2>
+<ul>
+<li><strong>Adapter</strong> is a structural pattern that makes <strong>incompatible interfaces work together</strong> by translating one interface (what your code expects) into another (what a legacy/3rd-party component provides).</li>
+<li>Use when:
+<ul>
+<li>integrating <strong>legacy or third-party</strong> code you cannot change</li>
+<li>reusing existing functionality without rewriting it</li>
+<li>avoiding <code>if/else</code> explosion and keeping <strong>Open/Closed Principle</strong> intact</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="the-problem-incompatible-payment-interfaces">1) The problem: incompatible payment interfaces</h2>
+<h3 id="target-interface-what-the-client-expects">Target interface (what the client expects)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">PaymentProcessor</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">processPayment</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">,</span> String currency<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">boolean</span> <span class="token function">isPaymentSuccessful</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  String <span class="token function">getTransactionId</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="client-code-depends-on-the-target-stays-stable">Client code depends on the target (stays stable)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">CheckoutService</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> PaymentProcessor paymentProcessor<span class="token punctuation">;</span>
+
+  <span class="token function">CheckoutService</span><span class="token punctuation">(</span>PaymentProcessor paymentProcessor<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>paymentProcessor <span class="token operator">=</span> paymentProcessor<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">checkout</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">,</span> String currency<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    paymentProcessor<span class="token punctuation">.</span><span class="token function">processPayment</span><span class="token punctuation">(</span>amount<span class="token punctuation">,</span> currency<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>paymentProcessor<span class="token punctuation">.</span><span class="token function">isPaymentSuccessful</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Success, txn="</span> <span class="token operator">+</span> paymentProcessor<span class="token punctuation">.</span><span class="token function">getTransactionId</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span> <span class="token keyword">else</span> <span class="token punctuation">{</span>
+      System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Payment failed"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="adaptee-legacy-system-you-can’t-change">Adaptee (legacy system you can’t change)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">LegacyGateway</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">long</span> transactionReference<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">boolean</span> isPaymentSuccessful<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">executeTransaction</span><span class="token punctuation">(</span><span class="token keyword">double</span> totalAmount<span class="token punctuation">,</span> String currency<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* ... */</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">boolean</span> <span class="token function">checkStatus</span><span class="token punctuation">(</span><span class="token keyword">long</span> transactionReference<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* ... */</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">long</span> <span class="token function">getReferenceNumber</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> transactionReference<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<p>Mismatch examples:</p>
+<ul>
+<li><code>processPayment</code> vs <code>executeTransaction</code></li>
+<li><code>isPaymentSuccessful()</code> vs <code>checkStatus(ref)</code></li>
+<li>transaction id types differ (<code>String</code> vs <code>long</code>)</li>
+</ul>
+<p>You can’t change:</p>
+<ul>
+<li><code>CheckoutService</code> (used everywhere)</li>
+<li><code>LegacyGateway</code> (vendor code)</li>
+</ul>
+<p>So you need a translator in between.</p>
+<hr>
+<h2 id="what-is-the-adapter-pattern">2) What is the Adapter Pattern?</h2>
+<ul>
+<li><strong>Target</strong>: interface your app expects (<code>PaymentProcessor</code>)</li>
+<li><strong>Adaptee</strong>: existing incompatible class (<code>LegacyGateway</code>)</li>
+<li><strong>Adapter</strong>: implements Target and wraps Adaptee, translating calls</li>
+<li><strong>Client</strong>: uses Target only (<code>CheckoutService</code>)</li>
+</ul>
+<h3 id="two-adapter-styles">Two adapter styles</h3>
+<ol>
+<li><strong>Object Adapter</strong> (preferred in Java)
+<ul>
+<li>uses <strong>composition</strong>: adapter <em>has-a</em> adaptee</li>
+<li>flexible and works with inheritance limitations</li>
+</ul>
+</li>
+<li><strong>Class Adapter</strong> (rare in Java)
+<ul>
+<li>uses inheritance (needs multiple inheritance; not practical for Java classes)</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="implementing-adapter-object-adapter">3) Implementing Adapter (object adapter)</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">LegacyGatewayAdapter</span> <span class="token keyword">implements</span> <span class="token class-name">PaymentProcessor</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> LegacyGateway legacyGateway<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">long</span> currentRef<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token function">LegacyGatewayAdapter</span><span class="token punctuation">(</span>LegacyGateway legacyGateway<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>legacyGateway <span class="token operator">=</span> legacyGateway<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">processPayment</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">,</span> String currency<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    legacyGateway<span class="token punctuation">.</span><span class="token function">executeTransaction</span><span class="token punctuation">(</span>amount<span class="token punctuation">,</span> currency<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    currentRef <span class="token operator">=</span> legacyGateway<span class="token punctuation">.</span><span class="token function">getReferenceNumber</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// keep ref for later</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">boolean</span> <span class="token function">isPaymentSuccessful</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">return</span> legacyGateway<span class="token punctuation">.</span><span class="token function">checkStatus</span><span class="token punctuation">(</span>currentRef<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> String <span class="token function">getTransactionId</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">return</span> <span class="token string">"LEGACY_TXN_"</span> <span class="token operator">+</span> currentRef<span class="token punctuation">;</span> <span class="token comment">// adapt type/format</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="client-code-remains-unchanged">Client code remains unchanged</h3>
+<pre class=" language-java"><code class="prism  language-java">PaymentProcessor processor <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">InHousePaymentProcessor</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">new</span> <span class="token class-name">CheckoutService</span><span class="token punctuation">(</span>processor<span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">checkout</span><span class="token punctuation">(</span><span class="token number">199.99</span><span class="token punctuation">,</span> <span class="token string">"USD"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+PaymentProcessor legacyProcessor <span class="token operator">=</span>
+  <span class="token keyword">new</span> <span class="token class-name">LegacyGatewayAdapter</span><span class="token punctuation">(</span><span class="token keyword">new</span> <span class="token class-name">LegacyGateway</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">new</span> <span class="token class-name">CheckoutService</span><span class="token punctuation">(</span>legacyProcessor<span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">checkout</span><span class="token punctuation">(</span><span class="token number">75.50</span><span class="token punctuation">,</span> <span class="token string">"USD"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<hr>
+<h2 id="why-this-works-what-the-adapter-is-doing">Why this works (what the adapter is doing)</h2>
+<ul>
+<li><strong>Method translation</strong>: maps target methods to adaptee methods</li>
+<li><strong>Parameter reshaping</strong>: converts <code>(amount, currency)</code> into what legacy needs</li>
+<li><strong>State bridging</strong>: stores <code>currentRef</code> because legacy status checks require it</li>
+<li><strong>Type conversion</strong>: converts a <code>long</code> ref into a <code>String</code> transaction ID</li>
+<li><strong>Encapsulation</strong>: legacy quirks stay inside the adapter, not spread across codebase</li>
+</ul>
+<hr>
+<h2 id="key-takeaway">Key takeaway</h2>
+<p>Adapter preserves your clean interface and keeps business code stable, while letting you plug in incompatible systems by adding a thin translation layer instead of rewriting or scattering conditionals.</p>
+<h1 id="facade-pattern">Facade Pattern</h1>
+<h2 id="definition-1">Definition</h2>
+<ul>
+<li><strong>Facade</strong> is a structural design pattern that provides a <strong>single, simplified interface</strong> to a complex subsystem.</li>
+<li>It hides orchestration details (which components to call, in what order, how to handle errors) so clients don’t deal with low-level APIs.</li>
+<li>Main goals:
+<ul>
+<li>reduce client complexity</li>
+<li>reduce coupling to many subsystem classes</li>
+<li>centralize workflow logic in one place</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="the-problem-deployment-complexity-without-a-facade">The problem: deployment complexity (without a facade)</h2>
+<p>A “deploy” operation often requires several coordinated steps:</p>
+<ol>
+<li>pull latest code (VCS)</li>
+<li>build artifact (build system)</li>
+<li>run unit + integration tests (test framework)</li>
+<li>transfer artifact + activate version (deployment target)</li>
+</ol>
+<h3 id="subsystems-examples">Subsystems (examples)</h3>
+<ul>
+<li><code>VersionControlSystem.pullLatestChanges(branch)</code></li>
+<li><code>BuildSystem.compileProject()</code>, <code>BuildSystem.getArtifactPath()</code></li>
+<li><code>TestingFramework.runUnitTests()</code>, <code>runIntegrationTests()</code></li>
+<li><code>DeploymentTarget.transferArtifact(path, server)</code>, <code>activateNewVersion(server)</code></li>
+</ul>
+<h3 id="what-goes-wrong-without-a-facade">What goes wrong without a facade</h3>
+<ul>
+<li><strong>High client complexity</strong>: every client must know all classes, methods, and order.</li>
+<li><strong>Duplication</strong>: the same workflow gets re-implemented in multiple places.</li>
+<li><strong>Tight coupling</strong>: subsystem API changes ripple through many clients.</li>
+<li><strong>Hard testing</strong>: tests must mock many subsystems and their interactions.</li>
+</ul>
+<hr>
+<h2 id="the-facade-design-pattern-what-it-adds">2) The Facade Design Pattern (what it adds)</h2>
+<p>You introduce a <code>DeploymentFacade</code> that:</p>
+<ul>
+<li>owns references to the subsystem objects</li>
+<li>encodes the correct sequence + error handling</li>
+<li>exposes one high-level method like <code>deployApplication(branch, server)</code></li>
+</ul>
+<h3 id="roles">Roles</h3>
+<ul>
+<li><strong>Facade</strong>: <code>DeploymentFacade</code> (single entry point)</li>
+<li><strong>Subsystems</strong>: VCS, BuildSystem, TestingFramework, DeploymentTarget</li>
+<li><strong>Client</strong>: calls only the facade</li>
+</ul>
+<p>Important: subsystem classes do <strong>not</strong> depend on the facade. The facade depends on them.</p>
+<hr>
+<h2 id="implementing-the-facade-example">3) Implementing the Facade (example)</h2>
+<h3 id="facade">Facade</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">DeploymentFacade</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> VersionControlSystem vcs <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">VersionControlSystem</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> BuildSystem buildSystem <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">BuildSystem</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> TestingFramework testingFramework <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">TestingFramework</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> DeploymentTarget deploymentTarget <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">DeploymentTarget</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">boolean</span> <span class="token function">deployApplication</span><span class="token punctuation">(</span>String branch<span class="token punctuation">,</span> String serverAddress<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">try</span> <span class="token punctuation">{</span>
+      vcs<span class="token punctuation">.</span><span class="token function">pullLatestChanges</span><span class="token punctuation">(</span>branch<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+      <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span>buildSystem<span class="token punctuation">.</span><span class="token function">compileProject</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token keyword">return</span> <span class="token boolean">false</span><span class="token punctuation">;</span>
+      String artifactPath <span class="token operator">=</span> buildSystem<span class="token punctuation">.</span><span class="token function">getArtifactPath</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+      <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span>testingFramework<span class="token punctuation">.</span><span class="token function">runUnitTests</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token keyword">return</span> <span class="token boolean">false</span><span class="token punctuation">;</span>
+      <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span>testingFramework<span class="token punctuation">.</span><span class="token function">runIntegrationTests</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token keyword">return</span> <span class="token boolean">false</span><span class="token punctuation">;</span>
+
+      deploymentTarget<span class="token punctuation">.</span><span class="token function">transferArtifact</span><span class="token punctuation">(</span>artifactPath<span class="token punctuation">,</span> serverAddress<span class="token punctuation">)</span><span class="token punctuation">;</span>
+      deploymentTarget<span class="token punctuation">.</span><span class="token function">activateNewVersion</span><span class="token punctuation">(</span>serverAddress<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+      <span class="token keyword">return</span> <span class="token boolean">true</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span> <span class="token keyword">catch</span> <span class="token punctuation">(</span><span class="token class-name">Exception</span> e<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      <span class="token keyword">return</span> <span class="token boolean">false</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="client-now-simple-and-stable">Client (now simple and stable)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">DeploymentApp</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">static</span> <span class="token keyword">void</span> <span class="token function">main</span><span class="token punctuation">(</span>String<span class="token punctuation">[</span><span class="token punctuation">]</span> args<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    DeploymentFacade facade <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">DeploymentFacade</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    facade<span class="token punctuation">.</span><span class="token function">deployApplication</span><span class="token punctuation">(</span><span class="token string">"main"</span><span class="token punctuation">,</span> <span class="token string">"prod.server.example.com"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    facade<span class="token punctuation">.</span><span class="token function">deployApplication</span><span class="token punctuation">(</span><span class="token string">"feature/new-ui"</span><span class="token punctuation">,</span> <span class="token string">"staging.server.example.com"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<hr>
+<h2 id="why-facade-helps-the-actual-benefits">Why facade helps (the actual benefits)</h2>
+<ul>
+<li><strong>One method call does the workflow</strong>: client expresses intent (“deploy”) not steps.</li>
+<li><strong>Centralized sequence + policy</strong>:
+<ul>
+<li>if you add “code scan before deploy” or “Slack notification after deploy” you change the facade, not every client.</li>
+</ul>
+</li>
+<li><strong>Reduced coupling</strong>:
+<ul>
+<li>clients depend on <em>one</em> class instead of 4+ subsystems.</li>
+</ul>
+</li>
+<li><strong>Improved maintainability/testability</strong>:
+<ul>
+<li>unit test the facade orchestration once; clients become easier to test.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="typical-extensions-without-touching-existing-clients">Typical extensions (without touching existing clients)</h2>
+<p>You can extend the facade API with additional high-level operations:</p>
+<ul>
+<li><code>deployHotfix(branch, server)</code> (skip some tests or run minimal pipeline)</li>
+<li><code>rollbackLastDeployment(server)</code></li>
+<li><code>checkDeploymentStatus(server)</code></li>
+</ul>
+<p>Clients that only call <code>deployApplication()</code> remain unchanged.</p>
+<hr>
+<h2 id="facade-vs-adapter-common-confusion">Facade vs Adapter (common confusion)</h2>
+<ul>
+<li><strong>Facade</strong>: simplifies a <em>complex subsystem</em> behind a nicer API.</li>
+<li><strong>Adapter</strong>: translates between <em>incompatible interfaces</em>.</li>
+</ul>
+<hr>
+<h2 id="key-takeaway-1">Key takeaway</h2>
+<p>Use Facade when clients are forced to coordinate many low-level components for a single task. Put that coordination behind a single, stable interface so the subsystem can evolve without breaking every client.</p>
+<h1 id="decorator-pattern">Decorator Pattern</h1>
+<h2 id="definition-2">Definition</h2>
+<ul>
+<li><strong>Decorator</strong> is a structural pattern that lets you <strong>add behavior to objects dynamically</strong> by <em>wrapping</em> them, without changing the original class.</li>
+<li>It helps when:
+<ul>
+<li>you want to extend behavior without subclassing</li>
+<li>you need many combinations of optional features at runtime</li>
+<li>you want to avoid giant <code>if/else</code> blocks or subclass explosion</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="the-problem-feature-combinations-cause-class-explosion">1) The problem: feature combinations cause class explosion</h2>
+<p>Example: a <code>TextView</code> renderer starts simple (plain text), then requirements add:</p>
+<ul>
+<li>bold</li>
+<li>italic</li>
+<li>underline</li>
+<li>scrollable, bordered, etc.<br>
+Naive inheritance approach leads to:</li>
+<li><code>BoldTextView</code>, <code>ItalicTextView</code>, <code>BoldItalicTextView</code>, <code>BoldItalicUnderlineTextView</code>, …</li>
+<li>combinations grow exponentially and you lose runtime flexibility.</li>
+</ul>
+<p>What you want instead:</p>
+<ul>
+<li>add/remove features independently</li>
+<li>compose them in any order</li>
+<li>keep code open for extension, closed for modification</li>
+</ul>
+<hr>
+<h2 id="the-decorator-pattern-core-idea">2) The Decorator pattern (core idea)</h2>
+<ul>
+<li>You keep a <strong>Component interface</strong> (e.g., <code>TextView</code>).</li>
+<li>You implement a base <strong>ConcreteComponent</strong> (e.g., <code>PlainTextView</code>).</li>
+<li>You create decorators that also implement the same interface and hold a reference to another component:
+<ul>
+<li>Decorator calls the wrapped component, but adds work <strong>before/after</strong> delegating.</li>
+</ul>
+</li>
+</ul>
+<p>This gives a stack/layer effect:</p>
+<ul>
+<li><code>Underline(Italic(Bold(PlainText)))</code></li>
+</ul>
+<h3 id="roles-1">Roles</h3>
+<ul>
+<li><strong>Component</strong>: common interface (<code>TextView</code>)</li>
+<li><strong>ConcreteComponent</strong>: original object (<code>PlainTextView</code>)</li>
+<li><strong>BaseDecorator</strong>: wraps a component (<code>TextDecorator</code>)</li>
+<li><strong>ConcreteDecorators</strong>: add features (<code>BoldDecorator</code>, <code>ItalicDecorator</code>, <code>UnderlineDecorator</code>)</li>
+<li><strong>Client</strong>: composes decorators at runtime</li>
+</ul>
+<p>Coffee analogy:</p>
+<ul>
+<li>coffee → +milk → +sugar (each layer adds behavior without modifying the base)</li>
+</ul>
+<hr>
+<h2 id="implementation-text-renderer-example">3) Implementation (Text renderer example)</h2>
+<h3 id="component-interface">3.1 Component interface</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">TextView</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="concrete-component-base-behavior">3.2 Concrete component (base behavior)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">PlainTextView</span> <span class="token keyword">implements</span> <span class="token class-name">TextView</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> String text<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token function">PlainTextView</span><span class="token punctuation">(</span>String text<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>text <span class="token operator">=</span> text<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">print</span><span class="token punctuation">(</span>text<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="base-decorator-wraps-another-textview">3.3 Base decorator (wraps another TextView)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">abstract</span> <span class="token keyword">class</span> <span class="token class-name">TextDecorator</span> <span class="token keyword">implements</span> <span class="token class-name">TextView</span> <span class="token punctuation">{</span>
+  <span class="token keyword">protected</span> <span class="token keyword">final</span> TextView inner<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token function">TextDecorator</span><span class="token punctuation">(</span>TextView inner<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>inner <span class="token operator">=</span> inner<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="concrete-decorators-add-behavior-around-delegation">3.4 Concrete decorators (add behavior around delegation)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">BoldDecorator</span> <span class="token keyword">extends</span> <span class="token class-name">TextDecorator</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token function">BoldDecorator</span><span class="token punctuation">(</span>TextView inner<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">super</span><span class="token punctuation">(</span>inner<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">print</span><span class="token punctuation">(</span><span class="token string">"&lt;b&gt;"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    inner<span class="token punctuation">.</span><span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">print</span><span class="token punctuation">(</span><span class="token string">"&lt;/b&gt;"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">ItalicDecorator</span> <span class="token keyword">extends</span> <span class="token class-name">TextDecorator</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token function">ItalicDecorator</span><span class="token punctuation">(</span>TextView inner<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">super</span><span class="token punctuation">(</span>inner<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">print</span><span class="token punctuation">(</span><span class="token string">"&lt;i&gt;"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    inner<span class="token punctuation">.</span><span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">print</span><span class="token punctuation">(</span><span class="token string">"&lt;/i&gt;"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">UnderlineDecorator</span> <span class="token keyword">extends</span> <span class="token class-name">TextDecorator</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token function">UnderlineDecorator</span><span class="token punctuation">(</span>TextView inner<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">super</span><span class="token punctuation">(</span>inner<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">print</span><span class="token punctuation">(</span><span class="token string">"&lt;u&gt;"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    inner<span class="token punctuation">.</span><span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">print</span><span class="token punctuation">(</span><span class="token string">"&lt;/u&gt;"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="client-composition-runtime-layering">3.5 Client composition (runtime layering)</h3>
+<pre class=" language-java"><code class="prism  language-java">TextView text <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">PlainTextView</span><span class="token punctuation">(</span><span class="token string">"Hello, World!"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+TextView bold <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">BoldDecorator</span><span class="token punctuation">(</span>text<span class="token punctuation">)</span><span class="token punctuation">;</span>
+TextView italicUnderline <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">UnderlineDecorator</span><span class="token punctuation">(</span><span class="token keyword">new</span> <span class="token class-name">ItalicDecorator</span><span class="token punctuation">(</span>text<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+TextView all <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">UnderlineDecorator</span><span class="token punctuation">(</span><span class="token keyword">new</span> <span class="token class-name">ItalicDecorator</span><span class="token punctuation">(</span><span class="token keyword">new</span> <span class="token class-name">BoldDecorator</span><span class="token punctuation">(</span>text<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+bold<span class="token punctuation">.</span><span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+italicUnderline<span class="token punctuation">.</span><span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+all<span class="token punctuation">.</span><span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>Order matters:</p>
+<ul>
+<li><code>Italic(Bold(text))</code> is different from <code>Bold(Italic(text))</code> (decorators stack).</li>
+</ul>
+<hr>
+<h2 id="what-you-achieve">What you achieve</h2>
+<ul>
+<li><strong>Dynamic layering</strong>: choose features at runtime.</li>
+<li><strong>No subclass explosion</strong>: add 1 new decorator class per feature, not per combination.</li>
+<li><strong>Single responsibility</strong>: each decorator adds one feature.</li>
+<li><strong>Open/Closed Principle</strong>: add new styles (e.g., highlight) without changing existing code.</li>
+</ul>
+<h2 id="trade-offs-quick">Trade-offs (quick)</h2>
+<ul>
+<li>More small classes/objects.</li>
+<li>Debugging can be harder (many wrappers).</li>
+<li>Must keep interfaces stable; decorators should remain lightweight.</li>
+</ul>
+<h2 id="key-takeaway-2">Key takeaway</h2>
+<p>Use Decorator when you want <strong>optional behaviors</strong> that can be <strong>composed</strong> in many combinations, without bloating inheritance or modifying core components.</p>
+<h1 id="composite-pattern">Composite Pattern</h1>
+<h2 id="definition-3">Definition</h2>
+<ul>
+<li><strong>Composite</strong> is a structural pattern that lets you treat <strong>single objects (leaves)</strong> and <strong>groups of objects (composites)</strong> uniformly.</li>
+<li>It’s ideal for <strong>tree / part-whole hierarchies</strong> (file systems, UI trees, org charts).</li>
+<li>Main benefit: client code can call the same operations (<code>getSize()</code>, <code>delete()</code>, <code>render()</code>) on both a single item and a nested structure <strong>without type checks</strong>.</li>
+</ul>
+<hr>
+<h2 id="the-problem-modeling-a-file-explorer">1) The problem: modeling a file explorer</h2>
+<p>You need to represent:</p>
+<ul>
+<li><strong>Files</strong> (leaf nodes)</li>
+<li><strong>Folders</strong> (containers that hold files and other folders)</li>
+</ul>
+<p>Operations required:</p>
+<ul>
+<li><code>getSize()</code> → file size or sum of everything inside a folder</li>
+<li><code>printStructure()</code> → print hierarchy with indentation</li>
+<li><code>delete()</code> → delete file or recursively delete folder contents</li>
+</ul>
+<h3 id="naive-approach-what-goes-wrong">Naive approach (what goes wrong)</h3>
+<ul>
+<li>You store folder contents as <code>List&lt;Object&gt;</code> and use <code>instanceof</code>:
+<ul>
+<li>repeated type checks in every operation</li>
+<li>duplicated logic and downcasting</li>
+<li>adding a new type (Shortcut/ZipFolder) forces changes everywhere (OCP violation)</li>
+<li>no uniform abstraction for “an item in the file system”</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="what-is-the-composite-pattern">2) What is the Composite pattern?</h2>
+<ul>
+<li>Define a <strong>common interface</strong> for all items in the hierarchy.</li>
+<li>Implement:
+<ul>
+<li><strong>Leaf</strong>: a simple item (File) that has no children</li>
+<li><strong>Composite</strong>: a container (Folder) that stores children as the same interface type</li>
+</ul>
+</li>
+</ul>
+<h3 id="roles-2">Roles</h3>
+<ul>
+<li><strong>Component</strong>: <code>FileSystemItem</code> (common interface)</li>
+<li><strong>Leaf</strong>: <code>File</code></li>
+<li><strong>Composite</strong>: <code>Folder</code> (contains <code>List&lt;FileSystemItem&gt;</code>)</li>
+<li><strong>Client</strong>: uses the interface and doesn’t care if it’s a file or folder</li>
+</ul>
+<p>This enables clean recursion:</p>
+<ul>
+<li>composite delegates operations to children</li>
+<li>no special-case logic in the client</li>
+</ul>
+<hr>
+<h2 id="implementing-composite-file-system-example">3) Implementing Composite (file system example)</h2>
+<h3 id="component-interface-1">3.1 Component interface</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">FileSystemItem</span> <span class="token punctuation">{</span>
+  <span class="token keyword">int</span> <span class="token function">getSize</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">void</span> <span class="token function">printStructure</span><span class="token punctuation">(</span>String indent<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">void</span> <span class="token function">delete</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="leaf-file">3.2 Leaf: File</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">File</span> <span class="token keyword">implements</span> <span class="token class-name">FileSystemItem</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> String name<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> <span class="token keyword">int</span> size<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token function">File</span><span class="token punctuation">(</span>String name<span class="token punctuation">,</span> <span class="token keyword">int</span> size<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>name <span class="token operator">=</span> name<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>size <span class="token operator">=</span> size<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">int</span> <span class="token function">getSize</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> size<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">printStructure</span><span class="token punctuation">(</span>String indent<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span>indent <span class="token operator">+</span> <span class="token string">"- "</span> <span class="token operator">+</span> name <span class="token operator">+</span> <span class="token string">" ("</span> <span class="token operator">+</span> size <span class="token operator">+</span> <span class="token string">" KB)"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">delete</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Deleting file: "</span> <span class="token operator">+</span> name<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="composite-folder">3.3 Composite: Folder</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">Folder</span> <span class="token keyword">implements</span> <span class="token class-name">FileSystemItem</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> String name<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> List<span class="token operator">&lt;</span>FileSystemItem<span class="token operator">&gt;</span> children <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">ArrayList</span><span class="token operator">&lt;</span><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token function">Folder</span><span class="token punctuation">(</span>String name<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>name <span class="token operator">=</span> name<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">addItem</span><span class="token punctuation">(</span>FileSystemItem item<span class="token punctuation">)</span> <span class="token punctuation">{</span> children<span class="token punctuation">.</span><span class="token function">add</span><span class="token punctuation">(</span>item<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">int</span> <span class="token function">getSize</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">int</span> total <span class="token operator">=</span> <span class="token number">0</span><span class="token punctuation">;</span>
+    <span class="token keyword">for</span> <span class="token punctuation">(</span>FileSystemItem item <span class="token operator">:</span> children<span class="token punctuation">)</span> total <span class="token operator">+=</span> item<span class="token punctuation">.</span><span class="token function">getSize</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">return</span> total<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">printStructure</span><span class="token punctuation">(</span>String indent<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span>indent <span class="token operator">+</span> <span class="token string">"+ "</span> <span class="token operator">+</span> name <span class="token operator">+</span> <span class="token string">"/"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">for</span> <span class="token punctuation">(</span>FileSystemItem item <span class="token operator">:</span> children<span class="token punctuation">)</span> item<span class="token punctuation">.</span><span class="token function">printStructure</span><span class="token punctuation">(</span>indent <span class="token operator">+</span> <span class="token string">"  "</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">delete</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">for</span> <span class="token punctuation">(</span>FileSystemItem item <span class="token operator">:</span> children<span class="token punctuation">)</span> item<span class="token punctuation">.</span><span class="token function">delete</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Deleting folder: "</span> <span class="token operator">+</span> name<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="client-code-uniform-usage">3.4 Client code (uniform usage)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">FileExplorerApp</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">static</span> <span class="token keyword">void</span> <span class="token function">main</span><span class="token punctuation">(</span>String<span class="token punctuation">[</span><span class="token punctuation">]</span> args<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    FileSystemItem readme <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">File</span><span class="token punctuation">(</span><span class="token string">"readme.txt"</span><span class="token punctuation">,</span> <span class="token number">5</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    FileSystemItem photo  <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">File</span><span class="token punctuation">(</span><span class="token string">"photo.jpg"</span><span class="token punctuation">,</span> <span class="token number">1500</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    FileSystemItem data   <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">File</span><span class="token punctuation">(</span><span class="token string">"data.csv"</span><span class="token punctuation">,</span> <span class="token number">300</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    Folder docs <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Folder</span><span class="token punctuation">(</span><span class="token string">"Documents"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    docs<span class="token punctuation">.</span><span class="token function">addItem</span><span class="token punctuation">(</span>readme<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    docs<span class="token punctuation">.</span><span class="token function">addItem</span><span class="token punctuation">(</span>data<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    Folder pics <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Folder</span><span class="token punctuation">(</span><span class="token string">"Pictures"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    pics<span class="token punctuation">.</span><span class="token function">addItem</span><span class="token punctuation">(</span>photo<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    Folder home <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Folder</span><span class="token punctuation">(</span><span class="token string">"Home"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    home<span class="token punctuation">.</span><span class="token function">addItem</span><span class="token punctuation">(</span>docs<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    home<span class="token punctuation">.</span><span class="token function">addItem</span><span class="token punctuation">(</span>pics<span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    home<span class="token punctuation">.</span><span class="token function">printStructure</span><span class="token punctuation">(</span><span class="token string">""</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Total Size: "</span> <span class="token operator">+</span> home<span class="token punctuation">.</span><span class="token function">getSize</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">+</span> <span class="token string">" KB"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    home<span class="token punctuation">.</span><span class="token function">delete</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<hr>
+<h2 id="what-you-achieve-with-composite">What you achieve with Composite</h2>
+<ul>
+<li><strong>Unified treatment</strong>: file and folder share one interface.</li>
+<li><strong>No <code>instanceof</code> / no casting</strong>: recursion is natural and clean.</li>
+<li><strong>Scales to deep nesting</strong>: tree can grow arbitrarily.</li>
+<li><strong>Extensible</strong>: add <code>Shortcut</code>, <code>CompressedFolder</code>, etc. by implementing <code>FileSystemItem</code> without rewriting client traversal logic.</li>
+<li><strong>Maintainable</strong>: the “algorithm” for operations lives in the objects (folder delegates to children).</li>
+</ul>
+<hr>
+<h2 id="key-takeaway-3">Key takeaway</h2>
+<p>Use Composite when you need to represent <strong>part-whole hierarchies</strong> and you want client code to treat <strong>single items and nested groups the same way</strong>.</p>
+<h1 id="proxy-pattern">Proxy Pattern</h1>
+<h2 id="definition-4">Definition</h2>
+<ul>
+<li><strong>Proxy</strong> is a structural design pattern that provides a <strong>placeholder/surrogate</strong> for another object to <strong>control access</strong> to it.</li>
+<li>Use when you need to work with:
+<ul>
+<li><strong>expensive objects</strong> (heavy memory, slow disk I/O, costly initialization)</li>
+<li><strong>remote objects</strong> (network calls)</li>
+<li><strong>sensitive objects</strong> (authorization needed)</li>
+<li><strong>cross-cutting concerns</strong> (logging, caching, monitoring) without modifying the real class</li>
+</ul>
+</li>
+<li>A proxy:
+<ul>
+<li>implements the <strong>same interface</strong> as the real object</li>
+<li>holds a reference to the <strong>real object</strong></li>
+<li>intercepts calls and can add logic <strong>before/after</strong> delegating to the real object</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="the-problem-eager-loading-of-expensive-objects">1) The problem: eager loading of expensive objects</h2>
+<p>Imagine an image gallery:</p>
+<ul>
+<li>The UI shows many image entries (thumbnails/list items).</li>
+<li>The user may only open 1–2 images.</li>
+<li>But your code eagerly loads full high-resolution images during startup.</li>
+</ul>
+<h3 id="subject-interface-what-the-client-uses">Subject interface (what the client uses)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">Image</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">display</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  String <span class="token function">getFileName</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="realsubject-expensive-image-object">RealSubject: expensive image object</h3>
+<ul>
+<li>Construction triggers disk I/O + memory allocation.</li>
+<li>If you create many instances eagerly, startup becomes slow and memory-heavy.</li>
+</ul>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">HighResolutionImage</span> <span class="token keyword">implements</span> <span class="token class-name">Image</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> String fileName<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">byte</span><span class="token punctuation">[</span><span class="token punctuation">]</span> imageData<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token function">HighResolutionImage</span><span class="token punctuation">(</span>String fileName<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>fileName <span class="token operator">=</span> fileName<span class="token punctuation">;</span>
+    <span class="token function">loadImageFromDisk</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// Expensive operation!</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">private</span> <span class="token keyword">void</span> <span class="token function">loadImageFromDisk</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Loading image: "</span> <span class="token operator">+</span> fileName <span class="token operator">+</span> <span class="token string">" from disk (Expensive Operation)..."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">try</span> <span class="token punctuation">{</span>
+      Thread<span class="token punctuation">.</span><span class="token function">sleep</span><span class="token punctuation">(</span><span class="token number">2000</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// Simulate disk I/O delay</span>
+      <span class="token keyword">this</span><span class="token punctuation">.</span>imageData <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">byte</span><span class="token punctuation">[</span><span class="token number">10</span> <span class="token operator">*</span> <span class="token number">1024</span> <span class="token operator">*</span> <span class="token number">1024</span><span class="token punctuation">]</span><span class="token punctuation">;</span> <span class="token comment">// Simulate 10MB memory usage</span>
+    <span class="token punctuation">}</span> <span class="token keyword">catch</span> <span class="token punctuation">(</span><span class="token class-name">InterruptedException</span> e<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      Thread<span class="token punctuation">.</span><span class="token function">currentThread</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">interrupt</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Image "</span> <span class="token operator">+</span> fileName <span class="token operator">+</span> <span class="token string">" loaded successfully."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">display</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Displaying image: "</span> <span class="token operator">+</span> fileName<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> String <span class="token function">getFileName</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">return</span> fileName<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="client-naive-eager-initialization">Client (naive: eager initialization)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">ImageGalleryAppV1</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">static</span> <span class="token keyword">void</span> <span class="token function">main</span><span class="token punctuation">(</span>String<span class="token punctuation">[</span><span class="token punctuation">]</span> args<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Application Started. Initializing images for gallery..."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// Eager loading: loads even if user never views them</span>
+    Image image1 <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">HighResolutionImage</span><span class="token punctuation">(</span><span class="token string">"photo1.jpg"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    Image image2 <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">HighResolutionImage</span><span class="token punctuation">(</span><span class="token string">"photo2.png"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    Image image3 <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">HighResolutionImage</span><span class="token punctuation">(</span><span class="token string">"photo3.gif"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"\nGallery initialized. User might view an image now."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"User requests to display "</span> <span class="token operator">+</span> image1<span class="token punctuation">.</span><span class="token function">getFileName</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    image1<span class="token punctuation">.</span><span class="token function">display</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"\nUser requests to display "</span> <span class="token operator">+</span> image3<span class="token punctuation">.</span><span class="token function">getFileName</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    image3<span class="token punctuation">.</span><span class="token function">display</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"\nApplication finished."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="what’s-wrong-with-this-approach">What’s wrong with this approach</h3>
+<ul>
+<li><strong>Slow startup</strong>: every <code>HighResolutionImage</code> blocks on loading during construction.</li>
+<li><strong>Wasted memory</strong>: images allocate large buffers even if never opened.</li>
+<li><strong>Wasted I/O</strong>: disk reads happen for unused images.</li>
+<li><strong>Hard to add control</strong> (without modifying real object):
+<ul>
+<li>logging (“who displayed what?”)</li>
+<li>authorization (“only admins can open secret images”)</li>
+<li>caching (“don’t reload if already loaded”)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="what-is-the-proxy-pattern">2) What is the Proxy Pattern?</h2>
+<ul>
+<li>The client talks to an abstraction (<strong>Subject</strong>) (<code>Image</code>).</li>
+<li>Instead of returning the expensive real object, you return a <strong>Proxy</strong> that:
+<ul>
+<li>looks like the real object (same interface)</li>
+<li>controls when/how the real object is created/used</li>
+<li>delegates to the real object when appropriate</li>
+</ul>
+</li>
+</ul>
+<h3 id="roles-3">Roles</h3>
+<ul>
+<li><strong>Subject</strong>: <code>Image</code></li>
+<li><strong>RealSubject</strong>: <code>HighResolutionImage</code></li>
+<li><strong>Proxy</strong>: <code>ImageProxy</code> (controls access, lazy loads, logs, etc.)</li>
+<li><strong>Client</strong>: <code>ImageGalleryApp</code> (uses <code>Image</code> interface)</li>
+</ul>
+<hr>
+<h2 id="implementing-proxy-virtual-proxy-lazy-loading">3) Implementing Proxy (virtual proxy: lazy loading)</h2>
+<h3 id="proxy-class">Proxy class</h3>
+<ul>
+<li>Keeps <code>fileName</code> available immediately (cheap).</li>
+<li>Holds <code>realImage</code> initially <code>null</code>.</li>
+<li>Creates <code>HighResolutionImage</code> only when <code>display()</code> is called.</li>
+<li>Reuses the loaded real image on subsequent calls (simple caching).</li>
+</ul>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">ImageProxy</span> <span class="token keyword">implements</span> <span class="token class-name">Image</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> String fileName<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> HighResolutionImage realImage<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token function">ImageProxy</span><span class="token punctuation">(</span>String fileName<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>fileName <span class="token operator">=</span> fileName<span class="token punctuation">;</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"ImageProxy: Created for "</span> <span class="token operator">+</span> fileName <span class="token operator">+</span> <span class="token string">". Real image not loaded yet."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> String <span class="token function">getFileName</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token comment">// Safe to return without loading the image</span>
+    <span class="token keyword">return</span> fileName<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">display</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token comment">// Lazy initialization: load only on demand</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>realImage <span class="token operator">==</span> null<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"ImageProxy: display() requested for "</span> <span class="token operator">+</span> fileName <span class="token operator">+</span> <span class="token string">". Loading high-resolution image..."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+      realImage <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">HighResolutionImage</span><span class="token punctuation">(</span>fileName<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span> <span class="token keyword">else</span> <span class="token punctuation">{</span>
+      System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"ImageProxy: Using cached high-resolution image for "</span> <span class="token operator">+</span> fileName<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+
+    <span class="token comment">// Delegate to the real object</span>
+    realImage<span class="token punctuation">.</span><span class="token function">display</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="client-code-unchanged-usage-but-now-lightweight-startup">Client code (unchanged usage, but now lightweight startup)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">ImageGalleryAppV2</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">static</span> <span class="token keyword">void</span> <span class="token function">main</span><span class="token punctuation">(</span>String<span class="token punctuation">[</span><span class="token punctuation">]</span> args<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Application Started. Initializing image proxies for gallery..."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// Create proxies (cheap) instead of real images (expensive)</span>
+    Image image1 <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">ImageProxy</span><span class="token punctuation">(</span><span class="token string">"photo1.jpg"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    Image image2 <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">ImageProxy</span><span class="token punctuation">(</span><span class="token string">"photo2.png"</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// Never displayed</span>
+    Image image3 <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">ImageProxy</span><span class="token punctuation">(</span><span class="token string">"photo3.gif"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"\nGallery initialized. No images actually loaded yet."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Image 1 Filename: "</span> <span class="token operator">+</span> image1<span class="token punctuation">.</span><span class="token function">getFileName</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// no load triggered</span>
+
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"\nUser requests to display "</span> <span class="token operator">+</span> image1<span class="token punctuation">.</span><span class="token function">getFileName</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    image1<span class="token punctuation">.</span><span class="token function">display</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// real load happens here</span>
+
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"\nUser requests to display "</span> <span class="token operator">+</span> image1<span class="token punctuation">.</span><span class="token function">getFileName</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">+</span> <span class="token string">" again."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    image1<span class="token punctuation">.</span><span class="token function">display</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// uses cached real image</span>
+
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"\nUser requests to display "</span> <span class="token operator">+</span> image3<span class="token punctuation">.</span><span class="token function">getFileName</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    image3<span class="token punctuation">.</span><span class="token function">display</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// loads only photo3.gif</span>
+
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"\nApplication finished. Note: photo2.png was never loaded."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<hr>
+<h2 id="common-proxy-variants-what-changes-in-the-proxy">4) Common proxy variants (what changes in the proxy)</h2>
+<h3 id="virtual-proxy-lazy-loading">Virtual Proxy (lazy loading)</h3>
+<ul>
+<li>Defers creation of the expensive <code>RealSubject</code> until needed.</li>
+<li>Used for heavy resources (images, large DB objects, huge configs).</li>
+</ul>
+<h3 id="protection-proxy-access-control">Protection Proxy (access control)</h3>
+<ul>
+<li>Checks permissions before allowing operations.</li>
+</ul>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">private</span> <span class="token keyword">boolean</span> <span class="token function">checkAccess</span><span class="token punctuation">(</span>String userRole<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"ProtectionProxy: Checking access for role: "</span> <span class="token operator">+</span> userRole <span class="token operator">+</span> <span class="token string">" on file: "</span> <span class="token operator">+</span> fileName<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">return</span> <span class="token string">"ADMIN"</span><span class="token punctuation">.</span><span class="token function">equals</span><span class="token punctuation">(</span>userRole<span class="token punctuation">)</span> <span class="token operator">||</span> <span class="token operator">!</span>fileName<span class="token punctuation">.</span><span class="token function">contains</span><span class="token punctuation">(</span><span class="token string">"secret"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">display</span><span class="token punctuation">(</span>String userRole<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span><span class="token function">checkAccess</span><span class="token punctuation">(</span>userRole<span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"ProtectionProxy: Access denied for "</span> <span class="token operator">+</span> fileName<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">return</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>realImage <span class="token operator">==</span> null<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"ImageProxy: Loading image for authorized access..."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    realImage <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">HighResolutionImage</span><span class="token punctuation">(</span>fileName<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  realImage<span class="token punctuation">.</span><span class="token function">display</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="logging-proxy-auditingmonitoring">Logging Proxy (auditing/monitoring)</h3>
+<ul>
+<li>Logs calls before/after delegating.</li>
+</ul>
+<pre class=" language-java"><code class="prism  language-java"><span class="token annotation punctuation">@Override</span>
+<span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">display</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"LoggingProxy: Attempting to display "</span> <span class="token operator">+</span> fileName <span class="token operator">+</span> <span class="token string">" at "</span> <span class="token operator">+</span> <span class="token keyword">new</span> <span class="token class-name">java<span class="token punctuation">.</span>util<span class="token punctuation">.</span>Date</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+  <span class="token keyword">if</span> <span class="token punctuation">(</span>realImage <span class="token operator">==</span> null<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"ImageProxy: Lazy-loading image..."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    realImage <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">HighResolutionImage</span><span class="token punctuation">(</span>fileName<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  realImage<span class="token punctuation">.</span><span class="token function">display</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+  System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"LoggingProxy: Finished displaying "</span> <span class="token operator">+</span> fileName <span class="token operator">+</span> <span class="token string">" at "</span> <span class="token operator">+</span> <span class="token keyword">new</span> <span class="token class-name">java<span class="token punctuation">.</span>util<span class="token punctuation">.</span>Date</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="caching-proxy">Caching Proxy</h3>
+<ul>
+<li>Stores results / avoids repeated expensive work.</li>
+<li>Example: cache computed thumbnails, cache remote API responses.</li>
+</ul>
+<h3 id="remote-proxy">Remote Proxy</h3>
+<ul>
+<li>Represents an object located elsewhere (another JVM/server).</li>
+<li>Proxy handles network communication and hides serialization, retries, etc.</li>
+</ul>
+<h3 id="smart-proxy">Smart Proxy</h3>
+<ul>
+<li>Adds extra behavior beyond access control:
+<ul>
+<li>reference counting</li>
+<li>lazy cleanup</li>
+<li>synchronization (thread-safe access)</li>
+<li>metrics/tracing</li>
+</ul>
+</li>
+</ul>
+<h1 id="bridge-pattern">Bridge Pattern</h1>
+<h2 id="definition-5">Definition</h2>
+<ul>
+<li><strong>Bridge</strong> is a structural design pattern that <strong>decouples an abstraction from its implementation</strong>, so <strong>both can vary independently</strong>.</li>
+<li>Use when:
+<ul>
+<li>you have <strong>two (or more) orthogonal dimensions</strong> of variation (e.g., <code>Shape</code> vs <code>Renderer</code>, <code>UI Control</code> vs <code>Platform</code>)</li>
+<li>you want to avoid <strong>class explosion</strong> from inheritance (every combination becomes a subclass)</li>
+<li>you want to <strong>mix and match</strong> implementations at runtime</li>
+</ul>
+</li>
+<li>Core idea:
+<ul>
+<li><strong>Abstraction has-a Implementor</strong> (composition), not “abstraction extends implementation” (inheritance)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="the-problem-subclass-explosion-with-multiple-dimensions">1) The problem: subclass explosion with multiple dimensions</h2>
+<p>You’re building a graphics library:</p>
+<ul>
+<li>Shapes: <code>Circle</code>, <code>Rectangle</code>, …</li>
+<li>Renderers: <code>Vector</code>, <code>Raster</code>, (maybe later <code>OpenGL</code>, <code>SVG</code>, …)</li>
+</ul>
+<h3 id="naive-inheritance-approach-subclass-for-every-combination">Naive inheritance approach (subclass for every combination)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">abstract</span> <span class="token keyword">class</span> <span class="token class-name">Shape</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">abstract</span> <span class="token keyword">void</span> <span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">VectorCircle</span> <span class="token keyword">extends</span> <span class="token class-name">Shape</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Drawing Circle as VECTORS"</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">RasterCircle</span> <span class="token keyword">extends</span> <span class="token class-name">Shape</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Drawing Circle as PIXELS"</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">VectorRectangle</span> <span class="token keyword">extends</span> <span class="token class-name">Shape</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Drawing Rectangle as VECTORS"</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">RasterRectangle</span> <span class="token keyword">extends</span> <span class="token class-name">Shape</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Drawing Rectangle as PIXELS"</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="why-this-breaks-down">Why this breaks down</h3>
+<ul>
+<li><strong>Class explosion</strong>
+<ul>
+<li><code>#shapes × #renderers</code> subclasses</li>
+<li>add 1 renderer → must add it for every shape</li>
+<li>add 1 shape → must add it for every renderer</li>
+</ul>
+</li>
+<li><strong>Tight coupling</strong>
+<ul>
+<li>each subclass hardcodes both “what it is” (shape) + “how it’s drawn” (renderer)</li>
+</ul>
+</li>
+<li><strong>Hard to extend cleanly</strong>
+<ul>
+<li>adding a new renderer forces many new classes or duplicated logic</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="what-is-the-bridge-pattern">2) What is the Bridge Pattern?</h2>
+<p>Bridge splits the system into <strong>two hierarchies</strong>:</p>
+<ol>
+<li><strong>Abstraction hierarchy</strong>
+<ul>
+<li>high-level domain concepts (e.g., <code>Shape</code>, <code>Circle</code>, <code>Rectangle</code>)</li>
+</ul>
+</li>
+<li><strong>Implementation (Implementor) hierarchy</strong>
+<ul>
+<li>low-level execution details (e.g., <code>Renderer</code>, <code>VectorRenderer</code>, <code>RasterRenderer</code>)</li>
+</ul>
+</li>
+</ol>
+<p>The <strong>abstraction holds a reference</strong> to an implementor and delegates work to it.</p>
+<h3 id="roles-4">Roles</h3>
+<ul>
+<li><strong>Abstraction</strong>: <code>Shape</code> (owns a <code>Renderer</code>)</li>
+<li><strong>RefinedAbstraction</strong>: <code>Circle</code>, <code>Rectangle</code></li>
+<li><strong>Implementor</strong>: <code>Renderer</code> interface</li>
+<li><strong>ConcreteImplementors</strong>: <code>VectorRenderer</code>, <code>RasterRenderer</code></li>
+<li><strong>Client</strong>: chooses which shape + renderer to combine</li>
+</ul>
+<hr>
+<h2 id="implementing-bridge-shape--renderer">3) Implementing Bridge (shape + renderer)</h2>
+<h3 id="implementor-interface-renderer">3.1 Implementor interface (Renderer)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">Renderer</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">renderCircle</span><span class="token punctuation">(</span><span class="token keyword">float</span> radius<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">void</span> <span class="token function">renderRectangle</span><span class="token punctuation">(</span><span class="token keyword">float</span> width<span class="token punctuation">,</span> <span class="token keyword">float</span> height<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="concrete-implementors">3.2 Concrete implementors</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">VectorRenderer</span> <span class="token keyword">implements</span> <span class="token class-name">Renderer</span> <span class="token punctuation">{</span>
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">renderCircle</span><span class="token punctuation">(</span><span class="token keyword">float</span> radius<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Drawing a circle of radius "</span> <span class="token operator">+</span> radius <span class="token operator">+</span> <span class="token string">" using VECTOR rendering."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">renderRectangle</span><span class="token punctuation">(</span><span class="token keyword">float</span> width<span class="token punctuation">,</span> <span class="token keyword">float</span> height<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Drawing a rectangle "</span> <span class="token operator">+</span> width <span class="token operator">+</span> <span class="token string">"x"</span> <span class="token operator">+</span> height <span class="token operator">+</span> <span class="token string">" using VECTOR rendering."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">RasterRenderer</span> <span class="token keyword">implements</span> <span class="token class-name">Renderer</span> <span class="token punctuation">{</span>
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">renderCircle</span><span class="token punctuation">(</span><span class="token keyword">float</span> radius<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Drawing pixels for a circle of radius "</span> <span class="token operator">+</span> radius <span class="token operator">+</span> <span class="token string">" (RASTER)."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">renderRectangle</span><span class="token punctuation">(</span><span class="token keyword">float</span> width<span class="token punctuation">,</span> <span class="token keyword">float</span> height<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Drawing pixels for a rectangle "</span> <span class="token operator">+</span> width <span class="token operator">+</span> <span class="token string">"x"</span> <span class="token operator">+</span> height <span class="token operator">+</span> <span class="token string">" (RASTER)."</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="abstraction-shape-holds-a-renderer">3.3 Abstraction (Shape) holds a Renderer</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">abstract</span> <span class="token keyword">class</span> <span class="token class-name">Shape</span> <span class="token punctuation">{</span>
+  <span class="token keyword">protected</span> Renderer renderer<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token function">Shape</span><span class="token punctuation">(</span>Renderer renderer<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>renderer <span class="token operator">=</span> renderer<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">abstract</span> <span class="token keyword">void</span> <span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="refined-abstractions-shapes-delegate-to-renderer">3.4 Refined abstractions (Shapes) delegate to renderer</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">Circle</span> <span class="token keyword">extends</span> <span class="token class-name">Shape</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> <span class="token keyword">float</span> radius<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token function">Circle</span><span class="token punctuation">(</span>Renderer renderer<span class="token punctuation">,</span> <span class="token keyword">float</span> radius<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">super</span><span class="token punctuation">(</span>renderer<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>radius <span class="token operator">=</span> radius<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    renderer<span class="token punctuation">.</span><span class="token function">renderCircle</span><span class="token punctuation">(</span>radius<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">Rectangle</span> <span class="token keyword">extends</span> <span class="token class-name">Shape</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> <span class="token keyword">float</span> width<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> <span class="token keyword">float</span> height<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token function">Rectangle</span><span class="token punctuation">(</span>Renderer renderer<span class="token punctuation">,</span> <span class="token keyword">float</span> width<span class="token punctuation">,</span> <span class="token keyword">float</span> height<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">super</span><span class="token punctuation">(</span>renderer<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>width <span class="token operator">=</span> width<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>height <span class="token operator">=</span> height<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    renderer<span class="token punctuation">.</span><span class="token function">renderRectangle</span><span class="token punctuation">(</span>width<span class="token punctuation">,</span> height<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="client-mix-and-match-at-runtime">3.5 Client: mix and match at runtime</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">BridgeDemo</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">static</span> <span class="token keyword">void</span> <span class="token function">main</span><span class="token punctuation">(</span>String<span class="token punctuation">[</span><span class="token punctuation">]</span> args<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    Renderer vector <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">VectorRenderer</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    Renderer raster <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">RasterRenderer</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    Shape circle1 <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Circle</span><span class="token punctuation">(</span>vector<span class="token punctuation">,</span> <span class="token number">5</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    Shape circle2 <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Circle</span><span class="token punctuation">(</span>raster<span class="token punctuation">,</span> <span class="token number">5</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    Shape rectangle1 <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Rectangle</span><span class="token punctuation">(</span>vector<span class="token punctuation">,</span> <span class="token number">10</span><span class="token punctuation">,</span> <span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    Shape rectangle2 <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Rectangle</span><span class="token punctuation">(</span>raster<span class="token punctuation">,</span> <span class="token number">10</span><span class="token punctuation">,</span> <span class="token number">4</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    circle1<span class="token punctuation">.</span><span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    circle2<span class="token punctuation">.</span><span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    rectangle1<span class="token punctuation">.</span><span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    rectangle2<span class="token punctuation">.</span><span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<hr>
+<h2 id="what-you-achieve-1">4) What you achieve</h2>
+<ul>
+<li><strong>Decoupling</strong>: shapes don’t contain rendering logic; renderers don’t contain shape state.</li>
+<li><strong>No class explosion</strong>: you don’t need <code>VectorCircle</code>, <code>RasterCircle</code>, etc.</li>
+<li><strong>Runtime flexibility</strong>: choose renderer based on device/user/settings.</li>
+<li><strong>Independent extension (within a stable contract)</strong>
+<ul>
+<li>add a new renderer: implement <code>Renderer</code> (no changes to shapes)</li>
+<li>add a new shape: create a new <code>Shape</code> subclass and delegate to renderer</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="important-limitation-common-interview-discussion">5) Important limitation (common interview discussion)</h2>
+<h3 id="if-your-renderer-interface-has-a-method-per-shape">If your <code>Renderer</code> interface has a method per shape</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">Renderer</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">renderCircle</span><span class="token punctuation">(</span><span class="token keyword">float</span> radius<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">void</span> <span class="token function">renderRectangle</span><span class="token punctuation">(</span><span class="token keyword">float</span> width<span class="token punctuation">,</span> <span class="token keyword">float</span> height<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<p>Then adding a new shape (e.g., <code>Trapezium</code>) requires:</p>
+<ul>
+<li>adding <code>renderTrapezium(...)</code> to <code>Renderer</code></li>
+<li>updating all concrete renderers</li>
+</ul>
+<p>This is a trade-off of the chosen contract: the implementor is “shape-aware”.</p>
+<h3 id="how-teams-handle-this-in-real-designs">How teams handle this in real designs</h3>
+<ul>
+<li>Keep implementor methods <strong>more generic</strong> (e.g., <code>render(ShapeData data)</code>), or</li>
+<li>Use a different split: abstraction defines a general operation and passes a generic description to implementor, or</li>
+<li>Combine Bridge with other patterns (e.g., Visitor / double dispatch) depending on complexity</li>
+</ul>
+<h1 id="flyweight-pattern">Flyweight Pattern</h1>
+<h2 id="definition-6">Definition</h2>
+<ul>
+<li><strong>Flyweight</strong> is a structural design pattern that reduces <strong>memory usage</strong> by <strong>sharing common (intrinsic) state</strong> across many objects instead of duplicating it.</li>
+<li>Use when:
+<ul>
+<li>you need a <strong>large number of similar objects</strong></li>
+<li>most of their data is <strong>repeated/shared</strong></li>
+<li>object creation causes <strong>high memory usage</strong> and <strong>GC pressure</strong></li>
+</ul>
+</li>
+<li>Core idea:
+<ul>
+<li>split state into:
+<ul>
+<li><strong>Intrinsic state</strong>: shared, reusable, stored inside the flyweight (e.g., symbol, font, size, color)</li>
+<li><strong>Extrinsic state</strong>: context-specific, not stored in flyweight; passed in at runtime (e.g., x/y position)</li>
+</ul>
+</li>
+<li>a <strong>FlyweightFactory</strong> caches and returns shared flyweights</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="the-problem-too-many-heavy-objects-text-editor-glyphs">1) The problem: too many heavy objects (text editor glyphs)</h2>
+<p>A rich text editor renders hundreds of thousands of characters.<br>
+Each character needs:</p>
+<ul>
+<li><code>symbol</code> (a, b, c, …)</li>
+<li>formatting: <code>fontFamily</code>, <code>fontSize</code>, <code>color</code></li>
+<li>position: <code>x</code>, <code>y</code></li>
+</ul>
+<h3 id="naive-implementation-duplicate-formatting-in-every-object">Naive implementation (duplicate formatting in every object)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">CharacterGlyph</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">char</span> symbol<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> String fontFamily<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">int</span> fontSize<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> String color<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">int</span> x<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">int</span> y<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token function">CharacterGlyph</span><span class="token punctuation">(</span><span class="token keyword">char</span> symbol<span class="token punctuation">,</span> String fontFamily<span class="token punctuation">,</span> <span class="token keyword">int</span> fontSize<span class="token punctuation">,</span> String color<span class="token punctuation">,</span> <span class="token keyword">int</span> x<span class="token punctuation">,</span> <span class="token keyword">int</span> y<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>symbol <span class="token operator">=</span> symbol<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>fontFamily <span class="token operator">=</span> fontFamily<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>fontSize <span class="token operator">=</span> fontSize<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>color <span class="token operator">=</span> color<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>x <span class="token operator">=</span> x<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>y <span class="token operator">=</span> y<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">draw</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Drawing '"</span> <span class="token operator">+</span> symbol <span class="token operator">+</span> <span class="token string">"' in "</span> <span class="token operator">+</span> fontFamily <span class="token operator">+</span>
+        <span class="token string">", size "</span> <span class="token operator">+</span> fontSize <span class="token operator">+</span> <span class="token string">", color "</span> <span class="token operator">+</span> color <span class="token operator">+</span> <span class="token string">" at ("</span> <span class="token operator">+</span> x <span class="token operator">+</span> <span class="token string">","</span> <span class="token operator">+</span> y <span class="token operator">+</span> <span class="token string">")"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="why-this-is-a-problem">Why this is a problem</h3>
+<ul>
+<li><strong>High memory usage</strong>
+<ul>
+<li>formatting data repeats across thousands of characters</li>
+</ul>
+</li>
+<li><strong>Performance bottleneck</strong>
+<ul>
+<li>huge number of allocations increases GC pressure</li>
+</ul>
+</li>
+<li><strong>Poor scalability</strong>
+<ul>
+<li>larger documents → memory grows rapidly even though most state is identical</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="what-is-the-flyweight-pattern">2) What is the Flyweight Pattern?</h2>
+<p>Flyweight avoids duplication by:</p>
+<ul>
+<li>storing <strong>intrinsic state</strong> (shared formatting) in reusable flyweight objects</li>
+<li>passing <strong>extrinsic state</strong> (position/context) from the client when needed</li>
+</ul>
+<h3 id="roles-5">Roles</h3>
+<ul>
+<li><strong>Flyweight</strong>: interface defining operations that accept extrinsic state (e.g., <code>draw(x, y)</code>)</li>
+<li><strong>ConcreteFlyweight</strong>: stores intrinsic state (symbol, font, size, color)</li>
+<li><strong>FlyweightFactory</strong>: creates/caches flyweights and returns shared instances</li>
+<li><strong>Client</strong>: holds extrinsic state (x/y), requests flyweights from factory, calls operations</li>
+</ul>
+<hr>
+<h2 id="implementing-flyweight-character-rendering">3) Implementing Flyweight (character rendering)</h2>
+<h3 id="flyweight-interface-expects-extrinsic-state-at-call-time">3.1 Flyweight interface (expects extrinsic state at call time)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">CharacterFlyweight</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">draw</span><span class="token punctuation">(</span><span class="token keyword">int</span> x<span class="token punctuation">,</span> <span class="token keyword">int</span> y<span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="concrete-flyweight-stores-intrinsic-state-only">3.2 Concrete flyweight (stores intrinsic state only)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">CharacterGlyph</span> <span class="token keyword">implements</span> <span class="token class-name">CharacterFlyweight</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> <span class="token keyword">char</span> symbol<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> String fontFamily<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> <span class="token keyword">int</span> fontSize<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> String color<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token function">CharacterGlyph</span><span class="token punctuation">(</span><span class="token keyword">char</span> symbol<span class="token punctuation">,</span> String fontFamily<span class="token punctuation">,</span> <span class="token keyword">int</span> fontSize<span class="token punctuation">,</span> String color<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>symbol <span class="token operator">=</span> symbol<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>fontFamily <span class="token operator">=</span> fontFamily<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>fontSize <span class="token operator">=</span> fontSize<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>color <span class="token operator">=</span> color<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">draw</span><span class="token punctuation">(</span><span class="token keyword">int</span> x<span class="token punctuation">,</span> <span class="token keyword">int</span> y<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Drawing '"</span> <span class="token operator">+</span> symbol <span class="token operator">+</span> <span class="token string">"' [Font: "</span> <span class="token operator">+</span> fontFamily <span class="token operator">+</span>
+        <span class="token string">", Size: "</span> <span class="token operator">+</span> fontSize <span class="token operator">+</span> <span class="token string">", Color: "</span> <span class="token operator">+</span> color <span class="token operator">+</span> <span class="token string">"] at ("</span> <span class="token operator">+</span> x <span class="token operator">+</span> <span class="token string">","</span> <span class="token operator">+</span> y <span class="token operator">+</span> <span class="token string">")"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<hr>
+<h2 id="flyweightfactory-caches-and-reuses-flyweights">4) FlyweightFactory (caches and reuses flyweights)</h2>
+<ul>
+<li>Key requirement: for the same intrinsic state, return the <strong>same instance</strong>.</li>
+<li>Cache key is typically a combination of intrinsic fields.</li>
+</ul>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">import</span> java<span class="token punctuation">.</span>util<span class="token punctuation">.</span>HashMap<span class="token punctuation">;</span>
+<span class="token keyword">import</span> java<span class="token punctuation">.</span>util<span class="token punctuation">.</span>Map<span class="token punctuation">;</span>
+
+<span class="token keyword">class</span> <span class="token class-name">CharacterFlyweightFactory</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> Map<span class="token operator">&lt;</span>String<span class="token punctuation">,</span> CharacterFlyweight<span class="token operator">&gt;</span> flyweightMap <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">HashMap</span><span class="token operator">&lt;</span><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> CharacterFlyweight <span class="token function">getFlyweight</span><span class="token punctuation">(</span><span class="token keyword">char</span> symbol<span class="token punctuation">,</span> String fontFamily<span class="token punctuation">,</span> <span class="token keyword">int</span> fontSize<span class="token punctuation">,</span> String color<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    String key <span class="token operator">=</span> symbol <span class="token operator">+</span> <span class="token string">"|"</span> <span class="token operator">+</span> fontFamily <span class="token operator">+</span> <span class="token string">"|"</span> <span class="token operator">+</span> fontSize <span class="token operator">+</span> <span class="token string">"|"</span> <span class="token operator">+</span> color<span class="token punctuation">;</span>
+
+    flyweightMap<span class="token punctuation">.</span><span class="token function">putIfAbsent</span><span class="token punctuation">(</span>key<span class="token punctuation">,</span> <span class="token keyword">new</span> <span class="token class-name">CharacterGlyph</span><span class="token punctuation">(</span>symbol<span class="token punctuation">,</span> fontFamily<span class="token punctuation">,</span> fontSize<span class="token punctuation">,</span> color<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">return</span> flyweightMap<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span>key<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">int</span> <span class="token function">getFlyweightCount</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">return</span> flyweightMap<span class="token punctuation">.</span><span class="token function">size</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<hr>
+<h2 id="client-stores-extrinsic-state-uses-shared-flyweights">5) Client (stores extrinsic state, uses shared flyweights)</h2>
+<ul>
+<li>Client keeps:
+<ul>
+<li>list of characters to render + their <strong>positions</strong></li>
+<li>shared glyph objects from factory (intrinsic state)</li>
+</ul>
+</li>
+</ul>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">import</span> java<span class="token punctuation">.</span>util<span class="token punctuation">.</span>ArrayList<span class="token punctuation">;</span>
+<span class="token keyword">import</span> java<span class="token punctuation">.</span>util<span class="token punctuation">.</span>List<span class="token punctuation">;</span>
+
+<span class="token keyword">class</span> <span class="token class-name">TextEditorClient</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> CharacterFlyweightFactory factory <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">CharacterFlyweightFactory</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> List<span class="token operator">&lt;</span>RenderedCharacter<span class="token operator">&gt;</span> document <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">ArrayList</span><span class="token operator">&lt;</span><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">addCharacter</span><span class="token punctuation">(</span><span class="token keyword">char</span> c<span class="token punctuation">,</span> <span class="token keyword">int</span> x<span class="token punctuation">,</span> <span class="token keyword">int</span> y<span class="token punctuation">,</span> String font<span class="token punctuation">,</span> <span class="token keyword">int</span> size<span class="token punctuation">,</span> String color<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    CharacterFlyweight glyph <span class="token operator">=</span> factory<span class="token punctuation">.</span><span class="token function">getFlyweight</span><span class="token punctuation">(</span>c<span class="token punctuation">,</span> font<span class="token punctuation">,</span> size<span class="token punctuation">,</span> color<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    document<span class="token punctuation">.</span><span class="token function">add</span><span class="token punctuation">(</span><span class="token keyword">new</span> <span class="token class-name">RenderedCharacter</span><span class="token punctuation">(</span>glyph<span class="token punctuation">,</span> x<span class="token punctuation">,</span> y<span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">renderDocument</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">for</span> <span class="token punctuation">(</span>RenderedCharacter rc <span class="token operator">:</span> document<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      rc<span class="token punctuation">.</span><span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+    System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Total flyweight objects used: "</span> <span class="token operator">+</span> factory<span class="token punctuation">.</span><span class="token function">getFlyweightCount</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">private</span> <span class="token keyword">static</span> <span class="token keyword">class</span> <span class="token class-name">RenderedCharacter</span> <span class="token punctuation">{</span>
+    <span class="token keyword">private</span> <span class="token keyword">final</span> CharacterFlyweight glyph<span class="token punctuation">;</span>
+    <span class="token keyword">private</span> <span class="token keyword">final</span> <span class="token keyword">int</span> x<span class="token punctuation">,</span> y<span class="token punctuation">;</span>
+
+    <span class="token keyword">public</span> <span class="token function">RenderedCharacter</span><span class="token punctuation">(</span>CharacterFlyweight glyph<span class="token punctuation">,</span> <span class="token keyword">int</span> x<span class="token punctuation">,</span> <span class="token keyword">int</span> y<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      <span class="token keyword">this</span><span class="token punctuation">.</span>glyph <span class="token operator">=</span> glyph<span class="token punctuation">;</span>
+      <span class="token keyword">this</span><span class="token punctuation">.</span>x <span class="token operator">=</span> x<span class="token punctuation">;</span>
+      <span class="token keyword">this</span><span class="token punctuation">.</span>y <span class="token operator">=</span> y<span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+
+    <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">render</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      glyph<span class="token punctuation">.</span><span class="token function">draw</span><span class="token punctuation">(</span>x<span class="token punctuation">,</span> y<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// extrinsic state passed here</span>
+    <span class="token punctuation">}</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<hr>
+<h2 id="demo-usage">6) Demo usage</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">public</span> <span class="token keyword">class</span> <span class="token class-name">FlyweightDemo</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">static</span> <span class="token keyword">void</span> <span class="token function">main</span><span class="token punctuation">(</span>String<span class="token punctuation">[</span><span class="token punctuation">]</span> args<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    TextEditorClient editor <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">TextEditorClient</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+    <span class="token comment">// Render "Hello" with same style</span>
+    String word <span class="token operator">=</span> <span class="token string">"Hello"</span><span class="token punctuation">;</span>
+    <span class="token keyword">for</span> <span class="token punctuation">(</span><span class="token keyword">int</span> i <span class="token operator">=</span> <span class="token number">0</span><span class="token punctuation">;</span> i <span class="token operator">&lt;</span> word<span class="token punctuation">.</span><span class="token function">length</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> i<span class="token operator">++</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      editor<span class="token punctuation">.</span><span class="token function">addCharacter</span><span class="token punctuation">(</span>word<span class="token punctuation">.</span><span class="token function">charAt</span><span class="token punctuation">(</span>i<span class="token punctuation">)</span><span class="token punctuation">,</span> <span class="token number">10</span> <span class="token operator">+</span> i <span class="token operator">*</span> <span class="token number">15</span><span class="token punctuation">,</span> <span class="token number">50</span><span class="token punctuation">,</span> <span class="token string">"Arial"</span><span class="token punctuation">,</span> <span class="token number">14</span><span class="token punctuation">,</span> <span class="token string">"#000000"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+
+    <span class="token comment">// Render "World" with different font and color</span>
+    String word2 <span class="token operator">=</span> <span class="token string">"World"</span><span class="token punctuation">;</span>
+    <span class="token keyword">for</span> <span class="token punctuation">(</span><span class="token keyword">int</span> i <span class="token operator">=</span> <span class="token number">0</span><span class="token punctuation">;</span> i <span class="token operator">&lt;</span> word2<span class="token punctuation">.</span><span class="token function">length</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> i<span class="token operator">++</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      editor<span class="token punctuation">.</span><span class="token function">addCharacter</span><span class="token punctuation">(</span>word2<span class="token punctuation">.</span><span class="token function">charAt</span><span class="token punctuation">(</span>i<span class="token punctuation">)</span><span class="token punctuation">,</span> <span class="token number">10</span> <span class="token operator">+</span> i <span class="token operator">*</span> <span class="token number">15</span><span class="token punctuation">,</span> <span class="token number">100</span><span class="token punctuation">,</span> <span class="token string">"Times New Roman"</span><span class="token punctuation">,</span> <span class="token number">14</span><span class="token punctuation">,</span> <span class="token string">"#3333FF"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+
+    editor<span class="token punctuation">.</span><span class="token function">renderDocument</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<hr>
+<h2 id="key-takeaway-4">Key takeaway</h2>
+<p>Flyweight lets you render/manage huge numbers of objects efficiently by:</p>
+<ul>
+<li>storing <strong>shared intrinsic state once</strong></li>
+<li>keeping <strong>extrinsic state outside</strong></li>
+<li>using a factory to <strong>reuse</strong> flyweight instances instead of creating duplicates</li>
+</ul>
+</div>
+</body>
+
+</html>

@@ -1,0 +1,1757 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Database Scaling techniques</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="indexing-database-indexes">Indexing (Database Indexes)</h1>
+<h2 id="definition">Definition</h2>
+<ul>
+<li>A <strong>database index</strong> is a <strong>fast lookup data structure</strong> that stores:
+<ul>
+<li>the <strong>indexed column value(s)</strong> (search keys)</li>
+<li>a <strong>pointer/reference</strong> to the matching row(s) in the table</li>
+</ul>
+</li>
+<li>Purpose:
+<ul>
+<li>avoid scanning every row (<strong>full table scan</strong>)</li>
+<li>locate matching rows quickly (like a book’s index page)</li>
+</ul>
+</li>
+<li>Tradeoff:
+<ul>
+<li>faster reads for indexed queries</li>
+<li>extra <strong>storage</strong> and slower writes (index must be maintained on INSERT/UPDATE/DELETE)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="the-problem-full-table-scans-are-slow">1) The problem: full table scans are slow</h2>
+<ul>
+<li>Without an index, a query like:
+<ul>
+<li><code>WHERE last_name = 'Smith'</code></li>
+</ul>
+</li>
+<li>often requires checking every row:
+<ul>
+<li>cost grows linearly with table size (<code>O(N)</code>)</li>
+</ul>
+</li>
+<li>On large tables, this becomes the dominant latency factor.</li>
+</ul>
+<hr>
+<h2 id="what-indexes-store-conceptually">2) What indexes store (conceptually)</h2>
+<ul>
+<li>Index entry typically contains:
+<ul>
+<li><strong>key</strong> = value from indexed column(s)</li>
+<li><strong>pointer</strong> = row location (row id / primary key / physical address depending on DB)</li>
+</ul>
+</li>
+<li>Index keys are stored in a structure optimized for lookup (commonly <strong>B-Tree/B+Tree</strong>, sometimes <strong>Hash</strong>, <strong>Bitmap</strong>, etc.)</li>
+</ul>
+<hr>
+<h2 id="creating-indexes-sql">3) Creating indexes (SQL)</h2>
+<h3 id="example-table">Example table</h3>
+<pre class=" language-sql"><code class="prism  language-sql"><span class="token keyword">CREATE</span> <span class="token keyword">TABLE</span> employees <span class="token punctuation">(</span>
+  id <span class="token keyword">INT</span> <span class="token keyword">PRIMARY</span> <span class="token keyword">KEY</span><span class="token punctuation">,</span>
+  first_name <span class="token keyword">VARCHAR</span><span class="token punctuation">(</span><span class="token number">50</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+  last_name <span class="token keyword">VARCHAR</span><span class="token punctuation">(</span><span class="token number">50</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+  email <span class="token keyword">VARCHAR</span><span class="token punctuation">(</span><span class="token number">100</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+  department <span class="token keyword">VARCHAR</span><span class="token punctuation">(</span><span class="token number">50</span><span class="token punctuation">)</span><span class="token punctuation">,</span>
+  salary <span class="token keyword">DECIMAL</span><span class="token punctuation">(</span><span class="token number">10</span><span class="token punctuation">,</span> <span class="token number">2</span><span class="token punctuation">)</span>
+<span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<h3 id="single-column-index">Single-column index</h3>
+<pre class=" language-sql"><code class="prism  language-sql"><span class="token keyword">CREATE</span> <span class="token keyword">INDEX</span> idx_last_name <span class="token keyword">ON</span> employees <span class="token punctuation">(</span>last_name<span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<h3 id="query-that-benefits">Query that benefits</h3>
+<pre class=" language-sql"><code class="prism  language-sql"><span class="token keyword">SELECT</span> <span class="token operator">*</span> <span class="token keyword">FROM</span> employees <span class="token keyword">WHERE</span> last_name <span class="token operator">=</span> <span class="token string">'Smith'</span><span class="token punctuation">;</span>
+</code></pre>
+<h3 id="composite-multi-column-index">Composite (multi-column) index</h3>
+<pre class=" language-sql"><code class="prism  language-sql"><span class="token keyword">CREATE</span> <span class="token keyword">INDEX</span> idx_full_name <span class="token keyword">ON</span> employees <span class="token punctuation">(</span>first_name<span class="token punctuation">,</span> last_name<span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<hr>
+<h2 id="how-indexes-work-step-by-step">4) How indexes work (step-by-step)</h2>
+<ol>
+<li><strong>Index creation</strong>
+<ul>
+<li>you choose column(s) to index</li>
+</ul>
+</li>
+<li><strong>Index building</strong>
+<ul>
+<li>DB scans the table and builds the index structure:
+<ul>
+<li>stores keys + pointers to rows</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Query execution</strong>
+<ul>
+<li>optimizer checks if an index can help for the query predicates / sorting</li>
+</ul>
+</li>
+<li><strong>Index search</strong>
+<ul>
+<li>DB searches the index to find matching key(s)</li>
+</ul>
+</li>
+<li><strong>Data retrieval</strong>
+<ul>
+<li>DB follows pointers to fetch the actual row data</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="benefits-of-indexes">5) Benefits of indexes</h2>
+<ul>
+<li><strong>Faster query performance</strong>
+<ul>
+<li>fewer rows examined, especially on large datasets</li>
+</ul>
+</li>
+<li><strong>Reduced CPU usage</strong>
+<ul>
+<li>less scanning, fewer comparisons</li>
+</ul>
+</li>
+<li><strong>Rapid data retrieval</strong>
+<ul>
+<li>efficient equality and range lookups (depending on index type)</li>
+</ul>
+</li>
+<li><strong>Efficient sorting</strong>
+<ul>
+<li><code>ORDER BY</code> can be satisfied by index order (avoids expensive sort)</li>
+</ul>
+</li>
+<li><strong>Better access paths</strong>
+<ul>
+<li>improves performance of <code>WHERE</code>, <code>JOIN</code>, <code>ORDER BY</code>, <code>GROUP BY</code> patterns when aligned</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="types-of-indexes">6) Types of indexes</h2>
+<h3 id="indexes-by-structure--key-attributes">6.1 Indexes by structure / key attributes</h3>
+<ul>
+<li><strong>Primary index</strong>
+<ul>
+<li>created automatically for <strong>primary key</strong></li>
+<li>enforces uniqueness and enables fast primary-key lookups</li>
+</ul>
+</li>
+<li><strong>Clustered index</strong>
+<ul>
+<li>determines <strong>physical row order</strong> in the table</li>
+<li>strong for <strong>range scans</strong></li>
+<li>typically <strong>only one</strong> clustered index per table</li>
+</ul>
+</li>
+<li><strong>Non-clustered (secondary) index</strong>
+<ul>
+<li>separate structure from table storage order</li>
+<li>holds keys + pointers to rows (or primary keys)</li>
+</ul>
+</li>
+</ul>
+<h3 id="indexes-by-coverage">6.2 Indexes by coverage</h3>
+<ul>
+<li><strong>Dense index</strong>
+<ul>
+<li>entry for <strong>every search key value</strong> (often effectively “every row”)</li>
+<li>good for fast direct lookups</li>
+</ul>
+</li>
+<li><strong>Sparse index</strong>
+<ul>
+<li>entries only for <strong>some</strong> key values</li>
+<li>typically used when data is ordered and you can jump into ranges</li>
+</ul>
+</li>
+</ul>
+<h3 id="specialized-index-types">6.3 Specialized index types</h3>
+<ul>
+<li><strong>Bitmap index</strong>
+<ul>
+<li>best for <strong>low-cardinality</strong> columns (few distinct values)</li>
+<li>common in analytics/data warehousing</li>
+</ul>
+</li>
+<li><strong>Hash index</strong>
+<ul>
+<li>uses a hash function → bucket lookup</li>
+<li>excellent for <strong>exact matches</strong></li>
+<li>poor for range queries and ordering</li>
+</ul>
+</li>
+<li><strong>Filtered (partial) index</strong>
+<ul>
+<li>indexes only rows matching a filter condition</li>
+<li>useful when a subset is queried frequently</li>
+</ul>
+</li>
+<li><strong>Covering index</strong>
+<ul>
+<li>index contains <strong>all columns needed</strong> by a query</li>
+<li>DB can answer from index alone (avoids table lookup)</li>
+</ul>
+</li>
+<li><strong>Function-based index</strong>
+<ul>
+<li>index on computed expression (e.g., <code>LOWER(email)</code>)</li>
+</ul>
+</li>
+<li><strong>Full-text index</strong>
+<ul>
+<li>supports efficient text search (tokenization, inverted index style)</li>
+</ul>
+</li>
+<li><strong>Spatial index</strong>
+<ul>
+<li>for geo types and spatial queries</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="data-structures-used-for-indexes">7) Data structures used for indexes</h2>
+<h3 id="b-tree--btree-most-common">7.1 B-Tree / B+Tree (most common)</h3>
+<ul>
+<li>Properties:
+<ul>
+<li><strong>self-balancing</strong> → consistent height</li>
+<li><strong>ordered</strong> → supports range queries and sorting efficiently</li>
+<li><strong>disk-friendly</strong> → nodes align well with disk pages, fewer I/Os</li>
+</ul>
+</li>
+<li>B+Tree variant:
+<ul>
+<li>values stored in <strong>leaf nodes</strong></li>
+<li>often improves range scans via linked leaves</li>
+</ul>
+</li>
+</ul>
+<h3 id="hash-tables">7.2 Hash tables</h3>
+<ul>
+<li>Fast equality lookups (near <code>O(1)</code> average)</li>
+<li>Weak for:
+<ul>
+<li>range queries (<code>BETWEEN</code>, <code>&lt;</code>, <code>&gt;</code>)</li>
+<li>ordered scans (<code>ORDER BY</code>)</li>
+</ul>
+</li>
+</ul>
+<h3 id="bitmaps">7.3 Bitmaps</h3>
+<ul>
+<li>Each bit maps to a row; bit indicates presence of a value</li>
+<li>Extremely fast boolean combinations using bitwise ops (<code>AND/OR/NOT</code>)</li>
+<li>Best for low-cardinality columns and analytical filtering</li>
+</ul>
+<hr>
+<h2 id="using-indexes-smartly-best-practices">8) Using indexes smartly (best practices)</h2>
+<ul>
+<li><strong>Identify query patterns</strong>
+<ul>
+<li>index based on real workload (most frequent/critical queries)</li>
+</ul>
+</li>
+<li><strong>Index columns used in</strong>
+<ul>
+<li><code>WHERE</code>, <code>JOIN</code>, <code>ORDER BY</code> (and sometimes <code>GROUP BY</code>)</li>
+</ul>
+</li>
+<li><strong>Prefer selective columns</strong>
+<ul>
+<li>indexes are more effective with <strong>high cardinality</strong></li>
+<li>low-cardinality columns (e.g., gender) often benefit more from bitmap/analytics scenarios than OLTP B-trees</li>
+</ul>
+</li>
+<li><strong>Use appropriate index types</strong>
+<ul>
+<li>B-tree for ranges/sorting, hash for equality, bitmap for low-cardinality analytics</li>
+</ul>
+</li>
+<li><strong>Use composite indexes when queries filter by multiple columns</strong>
+<ul>
+<li>design order to match query predicates (leftmost prefix rule in many DBs)</li>
+</ul>
+</li>
+<li><strong>Monitor and prune</strong>
+<ul>
+<li>remove unused indexes; update strategy as workload changes</li>
+</ul>
+</li>
+<li><strong>Avoid over-indexing</strong>
+<ul>
+<li>costs:
+<ul>
+<li>extra disk usage</li>
+<li>slower writes (every write must update each index)</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<h1 id="query-optimization">Query Optimization</h1>
+<h2 id="definition-1">Definition</h2>
+<ul>
+<li><strong>Query optimization</strong> is the process of improving database query performance by:
+<ul>
+<li>reducing <strong>execution time</strong></li>
+<li>minimizing <strong>resource usage</strong> (CPU, memory, disk I/O)</li>
+<li>ensuring the system remains <strong>scalable</strong> as data and traffic grow</li>
+</ul>
+</li>
+<li>Focus: help the database execute queries with the <strong>best execution plan</strong> (or make the query/indexes such that the optimizer can choose one).</li>
+</ul>
+<hr>
+<h2 id="why-does-query-optimization-matter">1) Why does query optimization matter?</h2>
+<ul>
+<li><strong>Improves application speed</strong>
+<ul>
+<li>faster queries → lower API latency → better user experience</li>
+</ul>
+</li>
+<li><strong>Reduces server load</strong>
+<ul>
+<li>fewer rows scanned + fewer expensive operations → lower CPU/memory usage</li>
+</ul>
+</li>
+<li><strong>Supports scalability</strong>
+<ul>
+<li>efficient queries allow handling more users/QPS without timeouts</li>
+</ul>
+</li>
+<li><strong>Lowers cloud costs</strong>
+<ul>
+<li>less compute required per query → fewer/lower-tier DB instances and replicas</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="how-query-execution-works">2) How query execution works</h2>
+<p>Before optimizing, you must understand the typical query lifecycle:</p>
+<h3 id="parsing">2.1 Parsing</h3>
+<ul>
+<li>Database checks:
+<ul>
+<li>SQL <strong>syntax</strong></li>
+<li>object references (tables/columns exist)</li>
+<li>permissions</li>
+</ul>
+</li>
+<li>Output: an internal representation of the query (parse tree)</li>
+</ul>
+<h3 id="planning-optimizer-phase">2.2 Planning (optimizer phase)</h3>
+<ul>
+<li>Database chooses <strong>how</strong> to execute the query.</li>
+<li>Decisions typically include:
+<ul>
+<li>which <strong>indexes</strong> (if any) to use</li>
+<li><strong>join order</strong> (which table to read first)</li>
+<li><strong>join algorithm</strong> (nested loop / hash join / merge join depending on engine)</li>
+<li>whether it can avoid sorting (use index order)</li>
+<li>how to execute aggregations (hash aggregate vs sort aggregate)</li>
+</ul>
+</li>
+<li>Output: an <strong>execution plan</strong> (the steps the engine will follow)</li>
+</ul>
+<h3 id="execution">2.3 Execution</h3>
+<ul>
+<li>Database runs the plan:
+<ul>
+<li>reads index/table pages</li>
+<li>applies filters</li>
+<li>performs joins/aggregations/sorts</li>
+<li>returns result rows to the client</li>
+</ul>
+</li>
+</ul>
+<h3 id="important-note">Important note</h3>
+<ul>
+<li>Databases <strong>don’t always pick the best plan automatically</strong>, especially when:
+<ul>
+<li>statistics are outdated</li>
+<li>data distribution is skewed (some values appear far more than others)</li>
+<li>indexes are missing or poorly aligned with query patterns</li>
+<li>queries are written in a way that prevents index usage (non-sargable predicates)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="techniques-for-query-optimization">3) Techniques for query optimization</h2>
+<ul>
+<li>(Premium content in your page; only the heading is visible here.)</li>
+<li>In general, optimization techniques usually revolve around:
+<ul>
+<li>writing queries that allow efficient access paths (index-friendly predicates)</li>
+<li>creating the right indexes for common query patterns</li>
+<li>reducing scanned rows early (selectivity)</li>
+<li>avoiding unnecessary work (extra joins, sorting, fetching unused columns)</li>
+<li>validating improvements using the execution plan (e.g., <code>EXPLAIN</code>)</li>
+</ul>
+</li>
+</ul>
+<h1 id="read-replicas">Read Replicas</h1>
+<h2 id="definition-2">Definition</h2>
+<ul>
+<li><strong>Read replicas</strong> are <strong>read-only copies</strong> of a primary database used to <strong>scale read traffic</strong>.</li>
+<li>Architecture:
+<ul>
+<li><strong>Primary (leader / master)</strong>: handles <strong>all writes</strong> (single source of truth)</li>
+<li><strong>Replicas (followers / slaves)</strong>: receive changes from the primary via replication and serve <strong>reads</strong></li>
+</ul>
+</li>
+<li>Primary motivation: most systems are <strong>read-heavy</strong> (commonly 10:1 to 100:1 reads:writes).</li>
+</ul>
+<hr>
+<h2 id="what-are-read-replicas">1) What are read replicas?</h2>
+<ul>
+<li>A read replica is a database instance that:
+<ul>
+<li>contains (almost) the same data as the primary</li>
+<li>is kept updated by <strong>replication</strong></li>
+<li>is used to answer <strong>SELECT</strong> queries (or read-only workloads)</li>
+</ul>
+</li>
+<li>Key property:
+<ul>
+<li>replicas generally <strong>do not accept writes</strong> from the application (writes go only to the primary)</li>
+</ul>
+</li>
+<li>What this avoids:
+<ul>
+<li>multiple independent primaries doing writes → <strong>conflicting updates</strong> and consistency issues</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="why-use-read-replicas">2) Why use read replicas?</h2>
+<ul>
+<li><strong>Scale read throughput</strong>
+<ul>
+<li>add replicas horizontally to serve more read QPS</li>
+</ul>
+</li>
+<li><strong>Reduce load on the primary</strong>
+<ul>
+<li>primary can focus on:
+<ul>
+<li>writes</li>
+<li>critical transactions</li>
+<li>index maintenance</li>
+<li>lock management</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Improve read latency (sometimes)</strong>
+<ul>
+<li>place replicas closer to users (geo-distribution)</li>
+<li>reduce network round-trip time for read requests</li>
+</ul>
+</li>
+<li><strong>Isolation for heavy read workloads</strong>
+<ul>
+<li>run expensive reporting/analytics queries on replicas to reduce impact on primary</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="how-read-replicas-work">3) How read replicas work</h2>
+<ul>
+<li>Replication is the mechanism that keeps replicas updated.</li>
+<li>Typical flow:
+<ol>
+<li>Application sends <strong>writes</strong> to primary (INSERT/UPDATE/DELETE).</li>
+<li>Primary records changes in an internal log (engine-dependent):
+<ul>
+<li>MySQL: binlog</li>
+<li>Postgres: WAL</li>
+</ul>
+</li>
+<li>Replicas pull/receive these changes from the primary.</li>
+<li>Replicas <strong>replay</strong> the changes to reach the same state as the primary.</li>
+</ol>
+</li>
+<li>Replication modes (conceptual):
+<ul>
+<li><strong>Asynchronous replication</strong>
+<ul>
+<li>primary acknowledges write as soon as it commits locally</li>
+<li>replicas catch up later</li>
+<li>best for throughput/latency, but allows staleness</li>
+</ul>
+</li>
+<li><strong>Synchronous / semi-synchronous replication</strong>
+<ul>
+<li>primary waits for one/more replicas to confirm receipt (or commit) before acknowledging</li>
+<li>reduces staleness risk, increases write latency, reduces throughput</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="replication-lag-and-its-challenges">4) Replication lag and its challenges</h2>
+<p><strong>Replication lag</strong> = replica is behind the primary by some amount of time/operations.</p>
+<h3 id="why-lag-happens">Why lag happens</h3>
+<ul>
+<li>high write throughput on primary</li>
+<li>slow network between primary and replicas</li>
+<li>replicas under-provisioned (CPU/IO bottleneck while applying changes)</li>
+<li>long-running queries on replicas competing for resources</li>
+<li>large transactions or spikes (replicas take time to replay)</li>
+</ul>
+<h3 id="what-lag-breaks-common-correctness-issues">What lag breaks (common correctness issues)</h3>
+<ul>
+<li><strong>Read-after-write inconsistency</strong>
+<ul>
+<li>user updates profile on primary</li>
+<li>immediately reads from replica and sees old data</li>
+</ul>
+</li>
+<li><strong>Monotonic reads violations</strong>
+<ul>
+<li>a user sees newer data, then later sees older data (if routed to a lagging replica)</li>
+</ul>
+</li>
+<li><strong>Inconsistent user experience</strong>
+<ul>
+<li>“I just changed my password but it didn’t update”</li>
+<li>“My new post isn’t visible yet”</li>
+</ul>
+</li>
+</ul>
+<h3 id="how-systems-mitigate-lag-common-approaches">How systems mitigate lag (common approaches)</h3>
+<ul>
+<li><strong>Read-your-writes routing</strong>
+<ul>
+<li>after a user writes, route that user’s reads to the primary for some window</li>
+</ul>
+</li>
+<li><strong>Session stickiness</strong>
+<ul>
+<li>keep a session pinned to primary (or to the same replica) to reduce inconsistencies</li>
+</ul>
+</li>
+<li><strong>Replica lag monitoring + cutoff</strong>
+<ul>
+<li>measure lag; if lag &gt; threshold, stop routing reads to that replica</li>
+</ul>
+</li>
+<li><strong>Synchronous/semi-sync replication (when needed)</strong>
+<ul>
+<li>trade write latency for stronger consistency guarantees</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="read-routing-strategies">5) Read routing strategies</h2>
+<p>How your application decides where a read goes.</p>
+<h3 id="primary-only-reads-strong-consistency">5.1 Primary-only reads (strong consistency)</h3>
+<ul>
+<li>Route all reads to primary.</li>
+<li>Pros:
+<ul>
+<li>simplest, consistent</li>
+</ul>
+</li>
+<li>Cons:
+<ul>
+<li>no read scaling benefit</li>
+</ul>
+</li>
+</ul>
+<h3 id="replica-first-reads-scale-reads">5.2 Replica-first reads (scale reads)</h3>
+<ul>
+<li>Default reads go to replicas; writes go to primary.</li>
+<li>Pros:
+<ul>
+<li>maximum read scalability</li>
+</ul>
+</li>
+<li>Cons:
+<ul>
+<li>must tolerate stale reads</li>
+</ul>
+</li>
+</ul>
+<h3 id="split-by-query-type-common-in-practice">5.3 Split by query type (common in practice)</h3>
+<ul>
+<li>Route to <strong>primary</strong>:
+<ul>
+<li>queries requiring strict correctness (account balance, auth checks right after update)</li>
+<li>reads immediately after writes (read-your-writes)</li>
+</ul>
+</li>
+<li>Route to <strong>replicas</strong>:
+<ul>
+<li>feed browsing</li>
+<li>product catalog browsing</li>
+<li>dashboards with acceptable slight staleness</li>
+<li>analytics/reporting</li>
+</ul>
+</li>
+</ul>
+<h3 id="consistency-aware-routing-lag-based">5.4 Consistency-aware routing (lag-based)</h3>
+<ul>
+<li>Route reads only to replicas that are “fresh enough”.</li>
+<li>Requires:
+<ul>
+<li>replica health checks</li>
+<li>lag metrics (seconds behind primary / log position)</li>
+</ul>
+</li>
+</ul>
+<h3 id="geo-routing">5.5 Geo routing</h3>
+<ul>
+<li>Use replicas near users for latency.</li>
+<li>Must account for:
+<ul>
+<li>cross-region replication delay (often larger)</li>
+<li>higher probability of staleness</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="when-not-to-use-read-replicas">6) When not to use read replicas</h2>
+<ul>
+<li><strong>Write-heavy workloads</strong>
+<ul>
+<li>replicas don’t help write throughput; primary still bottlenecks</li>
+</ul>
+</li>
+<li><strong>Workloads needing strict consistency for most reads</strong>
+<ul>
+<li>if “must read latest” is the default, replicas add complexity without benefit</li>
+</ul>
+</li>
+<li><strong>Low-latency read-after-write requirements</strong>
+<ul>
+<li>systems where stale reads are unacceptable (financial ledgers, inventory that must be exact)</li>
+</ul>
+</li>
+<li><strong>Operational complexity is not justified</strong>
+<ul>
+<li>replicas require monitoring, failover handling, routing logic, and lag management</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h1 id="denormalization">Denormalization</h1>
+<h2 id="definition-3">Definition</h2>
+<ul>
+<li><strong>Denormalization</strong> is the intentional process of <strong>duplicating data</strong> and/or <strong>storing related data together</strong> to make <strong>read queries faster</strong>, usually by reducing expensive joins.</li>
+<li>You trade:
+<ul>
+<li><strong>faster reads</strong> (fewer joins, fewer round trips, simpler queries)</li>
+<li>for <strong>more complex writes</strong> (multiple places to update, risk of inconsistency)</li>
+</ul>
+</li>
+<li>Used heavily in high-scale systems where <strong>read performance</strong> is more critical than perfectly normalized storage.</li>
+</ul>
+<hr>
+<h2 id="the-problem-with-normalization">1) The problem with normalization</h2>
+<h3 id="what-normalization-does-and-why-it’s-good">What normalization does (and why it’s good)</h3>
+<ul>
+<li><strong>Normalization</strong> in relational databases organizes data into multiple related tables to:
+<ul>
+<li>reduce redundancy (store each fact once)</li>
+<li>improve integrity (update in one place)</li>
+<li>avoid anomalies (insert/update/delete anomalies)</li>
+</ul>
+</li>
+</ul>
+<h3 id="example-normalized-schema-blog">Example normalized schema (blog)</h3>
+<ul>
+<li><code>Users(user_id, name, email)</code></li>
+<li><code>Posts(post_id, user_id, content, created_at)</code></li>
+<li><code>Comments(comment_id, post_id, user_id, text)</code></li>
+</ul>
+<h3 id="why-normalized-reads-can-become-slow-at-scale">Why normalized reads can become slow at scale</h3>
+<p>To show:</p>
+<ul>
+<li>a post</li>
+<li>its comments</li>
+<li>the name of each comment author</li>
+</ul>
+<p>You typically do multiple joins:</p>
+<pre class=" language-sql"><code class="prism  language-sql"><span class="token keyword">SELECT</span>
+  p<span class="token punctuation">.</span>content<span class="token punctuation">,</span>
+  <span class="token number">c</span><span class="token punctuation">.</span><span class="token keyword">text</span><span class="token punctuation">,</span>
+  u<span class="token punctuation">.</span>name <span class="token keyword">AS</span> comment_author
+<span class="token keyword">FROM</span> Posts p
+<span class="token keyword">JOIN</span> Comments <span class="token number">c</span> <span class="token keyword">ON</span> p<span class="token punctuation">.</span>post_id <span class="token operator">=</span> <span class="token number">c</span><span class="token punctuation">.</span>post_id
+<span class="token keyword">JOIN</span> Users u <span class="token keyword">ON</span> <span class="token number">c</span><span class="token punctuation">.</span>user_id <span class="token operator">=</span> u<span class="token punctuation">.</span>user_id
+<span class="token keyword">WHERE</span> p<span class="token punctuation">.</span>post_id <span class="token operator">=</span> <span class="token number">123</span><span class="token punctuation">;</span>
+</code></pre>
+<p>At small scale this is fine, but at large scale:</p>
+<ul>
+<li>joins become expensive due to:
+<ul>
+<li>large table sizes (millions/billions of rows)</li>
+<li>heavy index lookups and random I/O</li>
+<li>CPU cost of join algorithms</li>
+<li>memory pressure (hash tables/sort buffers)</li>
+</ul>
+</li>
+<li>frequent join-heavy queries can become a major bottleneck and increase latency.</li>
+</ul>
+<hr>
+<h2 id="what-is-denormalization">2) What is denormalization?</h2>
+<ul>
+<li>Denormalization means restructuring storage to reduce or remove joins by:
+<ul>
+<li>duplicating frequently needed attributes (e.g., store <code>comment_author_name</code> inside <code>Comments</code>)</li>
+<li>embedding related entities together (where possible)</li>
+<li>precomputing aggregates (counts, totals) and storing them</li>
+</ul>
+</li>
+<li>The goal is to optimize for <strong>common read paths</strong>.</li>
+</ul>
+<h3 id="typical-example-denormalized-comment-author">Typical example (denormalized comment author)</h3>
+<p>Instead of joining <code>Users</code> for every comment author name, store it in <code>Comments</code>:</p>
+<ul>
+<li><code>Comments(comment_id, post_id, user_id, user_name, text, created_at)</code></li>
+</ul>
+<p>Now a “post + comments + author names” view can be fetched without joining <code>Users</code>.</p>
+<hr>
+<h2 id="why-denormalization-is-used">3) Why denormalization is used</h2>
+<ul>
+<li><strong>Eliminates expensive joins</strong>
+<ul>
+<li>less CPU and I/O</li>
+<li>fewer pages touched</li>
+</ul>
+</li>
+<li><strong>Lower read latency</strong>
+<ul>
+<li>especially for “page load” queries that must return quickly</li>
+</ul>
+</li>
+<li><strong>Higher read throughput</strong>
+<ul>
+<li>simpler queries scale better under load</li>
+</ul>
+</li>
+<li><strong>Better fit for distributed systems</strong>
+<ul>
+<li>distributed joins across shards/partitions are very costly; duplicating data avoids them</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="common-denormalization-techniques">4) Common denormalization techniques</h2>
+<h3 id="duplicate-frequently-read-fields">4.1 Duplicate frequently-read fields</h3>
+<ul>
+<li>Store “display” data alongside foreign keys:
+<ul>
+<li><code>comment_author_name</code> with <code>user_id</code></li>
+<li><code>product_name</code> with <code>order_item.product_id</code></li>
+</ul>
+</li>
+<li>Benefit: avoids join for common UI queries</li>
+<li>Cost: must update duplicates when source changes</li>
+</ul>
+<h3 id="precompute-and-store-aggregates">4.2 Precompute and store aggregates</h3>
+<ul>
+<li>Store values like:
+<ul>
+<li><code>post.comment_count</code></li>
+<li><code>user.follower_count</code></li>
+<li><code>product.review_avg</code>, <code>product.review_count</code></li>
+</ul>
+</li>
+<li>Benefit: avoids <code>COUNT(*)</code> / aggregation on every request</li>
+<li>Cost: must keep aggregate updated correctly under concurrency</li>
+</ul>
+<h3 id="materializedsummary-tables-read-optimized-tables">4.3 Materialized/summary tables (read-optimized tables)</h3>
+<ul>
+<li>Create a separate table tailored for a read use case:
+<ul>
+<li><code>PostWithAuthorAndStats(post_id, post_content, author_name, comment_count, like_count, ...)</code></li>
+</ul>
+</li>
+<li>Benefit: read queries become trivial</li>
+<li>Cost: ETL/updates needed, may be eventually consistent</li>
+</ul>
+<h3 id="embed-“child-collections”-where-supported">4.4 Embed “child collections” (where supported)</h3>
+<ul>
+<li>In document databases, embed comments inside a post document (for limited size cases).</li>
+<li>Benefit: one read fetches everything</li>
+<li>Cost: document growth limits, update complexity, hotspots</li>
+</ul>
+<hr>
+<h2 id="denormalization-in-distributed-systems">5) Denormalization in distributed systems</h2>
+<ul>
+<li>In sharded/distributed databases:
+<ul>
+<li>joins may require fetching data from multiple nodes</li>
+<li>cross-shard joins can be extremely expensive or unsupported</li>
+</ul>
+</li>
+<li>Denormalization helps by ensuring a query can be answered from:
+<ul>
+<li>a single shard</li>
+<li>or a single precomputed read model</li>
+</ul>
+</li>
+<li>Common approach:
+<ul>
+<li>keep a normalized “source of truth” store</li>
+<li>build denormalized “query models” (CQRS-style) for fast reads</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="how-to-keep-denormalized-data-consistent">6) How to keep denormalized data consistent</h2>
+<p>Denormalization introduces duplication, so you need a strategy to update multiple copies.</p>
+<h3 id="synchronous-updates-stronger-consistency">6.1 Synchronous updates (stronger consistency)</h3>
+<ul>
+<li>Update normalized source + duplicated fields in the same transaction.</li>
+<li>Pros: consistent reads immediately</li>
+<li>Cons: slower writes, more locking/coordination</li>
+</ul>
+<h3 id="asynchronous-updates-eventual-consistency">6.2 Asynchronous updates (eventual consistency)</h3>
+<ul>
+<li>Write to source of truth, then publish events:
+<ul>
+<li><code>UserNameUpdated(userId, newName)</code></li>
+</ul>
+</li>
+<li>Consumers update denormalized copies.</li>
+<li>Pros: faster writes, scalable</li>
+<li>Cons: replicas/read models can be stale temporarily</li>
+</ul>
+<h3 id="scheduled-backfills--reconciliation">6.3 Scheduled backfills / reconciliation</h3>
+<ul>
+<li>Periodic jobs to:
+<ul>
+<li>detect mismatches</li>
+<li>rebuild denormalized views</li>
+</ul>
+</li>
+<li>Used as a safety net, especially with async pipelines.</li>
+</ul>
+<hr>
+<h2 id="when-and-when-not-to-denormalize">7) When (and when not) to denormalize</h2>
+<h3 id="when-to-denormalize">When to denormalize</h3>
+<ul>
+<li>read-heavy endpoints with strict latency SLOs</li>
+<li>join-heavy queries that dominate DB time</li>
+<li>distributed/sharded setups where joins are painful</li>
+<li>data that changes rarely (safe to duplicate)</li>
+</ul>
+<h3 id="when-not-to-denormalize">When not to denormalize</h3>
+<ul>
+<li>write-heavy systems (duplication amplifies write cost)</li>
+<li>data that changes frequently (high inconsistency risk)</li>
+<li>domains needing strong correctness guarantees everywhere (financial ledgers)</li>
+<li>when indexing/query optimization can solve it without duplication</li>
+</ul>
+<h1 id="materialized-views">Materialized Views</h1>
+<h2 id="definition-4">Definition</h2>
+<ul>
+<li><strong>Materialized views</strong> are <strong>database-managed denormalized tables</strong>.</li>
+<li>You define a query once, and the database <strong>stores the query result</strong> physically (like a table).</li>
+<li>When underlying tables change, the view is updated via a <strong>refresh</strong> (automatic or scheduled).</li>
+<li>Main goal:
+<ul>
+<li>avoid running expensive joins/aggregations on every request</li>
+<li>read from a stored result that “already has the answer”</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="what-are-materialized-views">1) What are materialized views?</h2>
+<ul>
+<li>A materialized view is:
+<ul>
+<li>a stored query result (rows are physically persisted)</li>
+<li>queryable like a table for fast reads</li>
+</ul>
+</li>
+<li>It differs from:
+<ul>
+<li><strong>normal view (virtual view)</strong>: stores only the query definition; recomputed at query time</li>
+<li><strong>denormalization</strong>: you manually store duplicated/precomputed data and manually maintain it</li>
+</ul>
+</li>
+<li>Materialized view sits in the middle:
+<ul>
+<li>you still precompute/duplicate for reads</li>
+<li>but the database provides a structured way to store and refresh it</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="how-materialized-views-work">2) How materialized views work</h2>
+<ol>
+<li><strong>Define the query</strong>
+<ul>
+<li>typically includes joins, filters, aggregations (e.g., “orders per user”, “post with comment count”)</li>
+</ul>
+</li>
+<li><strong>Materialize (persist) the result</strong>
+<ul>
+<li>database runs the query and writes output to disk as a stored structure</li>
+</ul>
+</li>
+<li><strong>Serve reads from the stored result</strong>
+<ul>
+<li>subsequent reads avoid recomputation and are much faster</li>
+</ul>
+</li>
+<li><strong>Refresh when base tables change</strong>
+<ul>
+<li>base tables get new/updated rows</li>
+<li>materialized view becomes stale until it is refreshed</li>
+</ul>
+</li>
+</ol>
+<p>Key shift:</p>
+<ul>
+<li>cost moves from <strong>every read</strong> → <strong>periodic/triggered refresh</strong></li>
+</ul>
+<hr>
+<h2 id="refresh-strategies">3) Refresh strategies</h2>
+<p>Materialized views require a refresh strategy to manage freshness vs cost.</p>
+<h3 id="full-refresh">3.1 Full refresh</h3>
+<ul>
+<li>recompute the view from scratch</li>
+<li>pros:
+<ul>
+<li>simplest, easiest to reason about</li>
+</ul>
+</li>
+<li>cons:
+<ul>
+<li>can be expensive for large views</li>
+<li>may spike CPU/IO and contend with production workload</li>
+</ul>
+</li>
+</ul>
+<h3 id="incremental-refresh">3.2 Incremental refresh</h3>
+<ul>
+<li>refresh only the changed parts since last refresh</li>
+<li>pros:
+<ul>
+<li>lower refresh cost for large datasets</li>
+<li>can support more frequent refresh intervals</li>
+</ul>
+</li>
+<li>cons:
+<ul>
+<li>more complex</li>
+<li>may require change tracking/logs</li>
+<li>support varies by database</li>
+</ul>
+</li>
+</ul>
+<h3 id="refresh-frequency-freshness-model">3.3 Refresh frequency (freshness model)</h3>
+<ul>
+<li><strong>On-demand refresh</strong>
+<ul>
+<li>triggered manually or by an application/job</li>
+<li>good when you can tolerate staleness until refresh</li>
+</ul>
+</li>
+<li><strong>Scheduled refresh</strong>
+<ul>
+<li>cron-like refresh (e.g., every 1 min / 5 min / hourly)</li>
+<li>common for dashboards and reporting</li>
+</ul>
+</li>
+<li><strong>Near real-time refresh</strong>
+<ul>
+<li>frequent refreshes reduce staleness but increase load and operational risk</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="use-cases">4) Use cases</h2>
+<ul>
+<li><strong>Read-heavy endpoints with expensive joins</strong>
+<ul>
+<li>precompute a “read model” to avoid repeated joins</li>
+</ul>
+</li>
+<li><strong>Aggregations and reporting</strong>
+<ul>
+<li>counts, sums, averages, rollups (daily/weekly metrics)</li>
+</ul>
+</li>
+<li><strong>Dashboards</strong>
+<ul>
+<li>KPIs that must load quickly under many users</li>
+</ul>
+</li>
+<li><strong>Search/list views</strong>
+<ul>
+<li>precomputed “listing table” combining many attributes for fast pagination/filtering</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="trade-offs-and-limitations">5) Trade-offs and limitations</h2>
+<ul>
+<li><strong>Staleness</strong>
+<ul>
+<li>data may be outdated between refreshes (eventual consistency for reads)</li>
+</ul>
+</li>
+<li><strong>Storage overhead</strong>
+<ul>
+<li>materialized view is another persisted dataset</li>
+</ul>
+</li>
+<li><strong>Refresh cost</strong>
+<ul>
+<li>refresh can be CPU/IO intensive; may require careful scheduling</li>
+</ul>
+</li>
+<li><strong>Not ideal for highly volatile + strongly consistent reads</strong>
+<ul>
+<li>if you need every read to reflect the latest writes, refresh overhead becomes too high</li>
+</ul>
+</li>
+<li><strong>Operational considerations</strong>
+<ul>
+<li>need monitoring around refresh duration, failures, and freshness lag</li>
+</ul>
+</li>
+</ul>
+<h1 id="connection-pooling">Connection Pooling</h1>
+<h2 id="definition-5">Definition</h2>
+<ul>
+<li>A <strong>database connection</strong> is a live communication session between your application and the database server.</li>
+<li><strong>Connection pooling</strong> is a technique where the application keeps a <strong>pool of pre-established database connections</strong> and <strong>reuses</strong> them across requests instead of creating/closing a connection per request.</li>
+<li>Goal:
+<ul>
+<li>reduce connection setup/teardown overhead</li>
+<li>protect the database from too many concurrent connections</li>
+<li>improve latency and throughput under high concurrency</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="the-problem-without-pooling">1) The problem without pooling</h2>
+<p>If every request creates a fresh DB connection, the request lifecycle looks like:</p>
+<ol>
+<li>Request arrives at application server</li>
+<li>App opens a new DB connection (expensive):
+<ul>
+<li>TCP handshake</li>
+<li>DB handshake (often SSL negotiation)</li>
+<li>authentication (username/password)</li>
+</ul>
+</li>
+<li>App runs a small query (e.g., <code>SELECT * FROM products WHERE id = 123</code>)</li>
+<li>App closes the connection (teardown sessions)</li>
+</ol>
+<h3 id="why-this-is-bad">Why this is bad</h3>
+<ul>
+<li><strong>High latency</strong>
+<ul>
+<li>connection setup/teardown can take longer than the query itself</li>
+<li>every request pays this cost → slow responses</li>
+</ul>
+</li>
+<li><strong>Database overload</strong>
+<ul>
+<li>each connection consumes DB resources (memory, CPU, file descriptors)</li>
+<li>traffic spikes can exhaust DB connection limits or crash performance</li>
+</ul>
+</li>
+<li><strong>Resource leaks</strong>
+<ul>
+<li>if the app fails to close connections (exceptions/bugs), connections remain open (“dangling”)</li>
+<li>leaked connections accumulate and starve the system</li>
+</ul>
+</li>
+<li><strong>Databases cannot handle extreme connection counts</strong>
+<ul>
+<li>PostgreSQL/MySQL are built for <strong>hundreds</strong>, not <strong>tens of thousands</strong>, of concurrent connections</li>
+</ul>
+</li>
+</ul>
+<p>Result:</p>
+<ul>
+<li>lower throughput</li>
+<li>degraded user experience</li>
+<li>instability during traffic spikes</li>
+</ul>
+<h1 id="vertical-partitioning">Vertical Partitioning</h1>
+<h2 id="definition-6">Definition</h2>
+<ul>
+<li><strong>Vertical partitioning</strong> splits a <strong>single wide table</strong> into multiple smaller tables by <strong>columns</strong> (not rows).</li>
+<li>Each resulting table contains:
+<ul>
+<li>a subset of the original columns</li>
+<li>a shared <strong>primary key</strong> (e.g., <code>customer_id</code>) so the partitions can be joined when needed</li>
+</ul>
+</li>
+<li>Contrast:
+<ul>
+<li><strong>Vertical partitioning</strong> = split by <strong>columns</strong></li>
+<li><strong>Horizontal partitioning</strong> = split by <strong>rows</strong> (e.g., customers by region)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="what-is-vertical-partitioning">1) What is vertical partitioning?</h2>
+<ul>
+<li>Many large tables become “wide” (dozens/hundreds of columns).</li>
+<li>Most queries usually need only a small subset of “hot” columns.</li>
+<li>Vertical partitioning groups columns based on access frequency and usage patterns:
+<ul>
+<li><strong>hot / frequently used columns</strong> → one table</li>
+<li><strong>cold / rarely used columns</strong> → separate table(s)</li>
+</ul>
+</li>
+</ul>
+<h3 id="example-scenario">Example scenario</h3>
+<p>A single <code>Customer</code> table contains:</p>
+<ul>
+<li>frequently used: <code>customer_id</code>, <code>name</code>, <code>email</code></li>
+<li>rarely used/heavy: <code>address</code>, <code>preferences</code>, other profile details</li>
+</ul>
+<p>If most requests only need <code>customer_id</code>, <code>name</code>, <code>email</code>, storing everything together forces the DB to handle unnecessary data.</p>
+<hr>
+<h2 id="why-consider-vertical-partitioning">2) Why consider vertical partitioning?</h2>
+<p>Vertical partitioning helps large-scale systems by reducing wasted work.</p>
+<ul>
+<li><strong>Faster queries</strong>
+<ul>
+<li>queries that touch only hot columns scan less data → lower latency</li>
+</ul>
+</li>
+<li><strong>Reduced I/O overhead</strong>
+<ul>
+<li>fewer bytes read from disk/storage because wide rows aren’t always fetched</li>
+</ul>
+</li>
+<li><strong>Improved cache efficiency</strong>
+<ul>
+<li>smaller hot tables fit better in memory (buffer cache) → more cache hits</li>
+</ul>
+</li>
+<li><strong>Better scalability</strong>
+<ul>
+<li>wide tables are harder to manage; splitting makes schema and growth easier to handle</li>
+</ul>
+</li>
+<li><strong>Optimized storage</strong>
+<ul>
+<li>cold columns can be placed on cheaper/slower storage; hot columns on faster storage</li>
+</ul>
+</li>
+<li><strong>Efficient indexing</strong>
+<ul>
+<li>indexes on smaller tables are faster, smaller, and cheaper to maintain</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="when-and-how-to-apply-vertical-partitioning">3) When and how to apply vertical partitioning</h2>
+<h3 id="when-to-consider-vertical-partitioning">When to consider vertical partitioning</h3>
+<ul>
+<li><strong>Wide tables</strong>
+<ul>
+<li>many columns, large row size</li>
+</ul>
+</li>
+<li><strong>Diverse access patterns</strong>
+<ul>
+<li>different services/modules need different subsets of columns</li>
+</ul>
+</li>
+<li><strong>Performance bottlenecks</strong>
+<ul>
+<li>read latency suffers due to scanning/loading irrelevant columns</li>
+</ul>
+</li>
+</ul>
+<h3 id="how-to-apply-vertical-partitioning">How to apply vertical partitioning</h3>
+<ol>
+<li><strong>Identify column usage patterns</strong>
+<ul>
+<li>analyze real queries to see which columns are accessed together</li>
+</ul>
+</li>
+<li><strong>Group columns logically</strong>
+<ul>
+<li>typical split: <code>Basic</code> (hot) vs <code>Details</code> (cold)</li>
+</ul>
+</li>
+<li><strong>Create separate tables</strong>
+<ul>
+<li>example:
+<ul>
+<li><code>CustomerBasic(customer_id, name, email)</code></li>
+<li><code>CustomerDetails(customer_id, phone, address, preferences, ...)</code></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Ensure a common key</strong>
+<ul>
+<li>keep the same primary key (<code>customer_id</code>) to allow joins</li>
+</ul>
+</li>
+<li><strong>Update application logic</strong>
+<ul>
+<li>fetch from the right table depending on the endpoint</li>
+<li>optionally use <strong>views</strong> or ORM mapping to hide the split</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="example">4) Example</h2>
+<h3 id="before-partitioning-wide-table">Before partitioning (wide table)</h3>
+<pre><code>+---------------------------------------------------------------+
+|                         Customer Table                         |
++---------------------------------------------------------------+
+| customer_id | name | email | phone | address | preferences | ...|
++---------------------------------------------------------------+
+</code></pre>
+<h3 id="after-vertical-partitioning-split-by-columns">After vertical partitioning (split by columns)</h3>
+<p><strong>Customer Basic</strong></p>
+<pre><code>+-------------------------------+
+|        Customer Basic         |
++-------------------------------+
+| customer_id | name | email    |
++-------------------------------+
+</code></pre>
+<p><strong>Customer Details</strong></p>
+<pre><code>+-----------------------------------------------+
+|              Customer Details                 |
++-----------------------------------------------+
+| customer_id | phone | address | preferences | |
++-----------------------------------------------+
+</code></pre>
+<p>Effect:</p>
+<ul>
+<li>most reads hit <code>CustomerBasic</code> only</li>
+<li><code>CustomerDetails</code> is accessed only when needed</li>
+</ul>
+<hr>
+<h2 id="challenges-and-trade-offs">5) Challenges and trade-offs</h2>
+<ul>
+<li><strong>More complex queries</strong>
+<ul>
+<li>when you need both hot + cold columns, you must join partitions</li>
+<li>joins add complexity and can add overhead if used frequently</li>
+</ul>
+</li>
+<li><strong>Data consistency</strong>
+<ul>
+<li>updates/deletes must keep partitions synchronized (especially with cascades)</li>
+</ul>
+</li>
+<li><strong>Application changes</strong>
+<ul>
+<li>schema split often requires refactoring queries and models</li>
+</ul>
+</li>
+<li><strong>Maintenance overhead</strong>
+<ul>
+<li>more tables to manage, backup, monitor, migrate</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="best-practices">6) Best practices</h2>
+<ul>
+<li><strong>Analyze query patterns</strong>
+<ul>
+<li>use monitoring and query profiling to find hot vs cold column usage</li>
+</ul>
+</li>
+<li><strong>Start small</strong>
+<ul>
+<li>partition only the most problematic/widest tables first</li>
+</ul>
+</li>
+<li><strong>Use views</strong>
+<ul>
+<li>expose a unified interface (e.g., <code>CustomerView</code>) to reduce app complexity</li>
+</ul>
+</li>
+<li><strong>Test thoroughly</strong>
+<ul>
+<li>validate performance impact and consistency behavior in staging before production</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="conclusion">7) Conclusion</h2>
+<ul>
+<li>Vertical partitioning improves performance and manageability for <strong>wide tables</strong> by splitting columns into hot/cold groups.</li>
+<li>It reduces I/O, improves caching, and can make indexing more efficient.</li>
+<li>It introduces extra schema/query complexity, so it’s most valuable when read performance is suffering due to wide-row overhead.</li>
+</ul>
+<h1 id="sharding">Sharding</h1>
+<h2 id="definition-7">Definition</h2>
+<ul>
+<li><strong>Database sharding</strong> is a <strong>horizontal scaling</strong> technique where a large database is split into smaller, independent pieces called <strong>shards</strong>.</li>
+<li>Each shard stores and serves only a <strong>subset of the total data</strong>, and shards are distributed across multiple servers/nodes.</li>
+<li>Goal:
+<ul>
+<li>avoid the storage and performance limits of a single machine</li>
+<li>scale out by adding more machines as data and traffic grow</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="what-is-database-sharding">1) What is database sharding?</h2>
+<ul>
+<li>Sharding divides one logical dataset into multiple physical partitions (<strong>shards</strong>).</li>
+<li>Each shard:
+<ul>
+<li>is responsible for a portion of the data</li>
+<li>can run on a separate server</li>
+</ul>
+</li>
+<li>Example (range split by <code>userId</code>):
+<ul>
+<li>Shard 1: user IDs <code>0–999</code></li>
+<li>Shard 2: user IDs <code>1000–1999</code></li>
+<li>Shard 3: user IDs <code>2000–2999</code></li>
+</ul>
+</li>
+<li>Where it’s used (large-scale systems):
+<ul>
+<li>social networks (profiles, relationships, feeds)</li>
+<li>e-commerce (catalog, customers, orders)</li>
+<li>search engines (index partitions)</li>
+<li>gaming (player state, game world partitions)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="benefits-of-sharding">2) Benefits of sharding</h2>
+<ul>
+<li><strong>Improved performance</strong>
+<ul>
+<li>each node handles fewer rows → faster queries and less contention</li>
+</ul>
+</li>
+<li><strong>Scalability</strong>
+<ul>
+<li>add shards as dataset grows (scale horizontally)</li>
+</ul>
+</li>
+<li><strong>High availability</strong>
+<ul>
+<li>failure of one shard affects only that shard’s subset; others can continue serving</li>
+</ul>
+</li>
+<li><strong>Geographical distribution</strong>
+<ul>
+<li>shards can be placed closer to user regions to reduce latency</li>
+</ul>
+</li>
+<li><strong>Reduced cost</strong>
+<ul>
+<li>scale using multiple commodity servers instead of a single expensive high-end machine</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="how-does-sharding-work">3) How does sharding work?</h2>
+<p>Sharding needs supporting components to route and manage data.</p>
+<h3 id="sharding-key">3.1 Sharding key</h3>
+<ul>
+<li>A <strong>shard key</strong> is the attribute used to decide which shard stores a row.</li>
+<li>Can be:
+<ul>
+<li>a single column (e.g., <code>user_id</code>)</li>
+<li>a composite key (e.g., <code>(tenant_id, user_id)</code>)</li>
+</ul>
+</li>
+</ul>
+<h3 id="data-partitioning">3.2 Data partitioning</h3>
+<ul>
+<li>The dataset is split into shards based on the shard key.</li>
+<li>Common partitioning strategies:
+<ul>
+<li><strong>range-based</strong></li>
+<li><strong>hash-based</strong></li>
+<li><strong>directory-based</strong></li>
+</ul>
+</li>
+</ul>
+<h3 id="shard-mapping">3.3 Shard mapping</h3>
+<ul>
+<li>A mapping from shard key (or key range/hash bucket) → shard location.</li>
+<li>Can be:
+<ul>
+<li>computed (hash function)</li>
+<li>stored in a lookup table (directory-based)</li>
+</ul>
+</li>
+</ul>
+<h3 id="shard-management">3.4 Shard management</h3>
+<ul>
+<li>Oversees distribution and operational concerns:
+<ul>
+<li>shard health</li>
+<li>adding/removing shards</li>
+<li>rebalancing data</li>
+<li>ensuring data integrity during migrations</li>
+</ul>
+</li>
+</ul>
+<h3 id="query-routing">3.5 Query routing</h3>
+<ul>
+<li>A query router (or application logic) directs requests:
+<ul>
+<li>if shard key is present → route to a single shard</li>
+<li>if shard key is missing → may need scatter/gather across multiple shards (expensive)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="sharding-strategies">4) Sharding strategies</h2>
+<h3 id="hash-based-sharding">4.1 Hash-based sharding</h3>
+<ul>
+<li>Use a hash function to map a key to a shard.</li>
+<li>Example:
+<ul>
+<li><code>shard = hash(user_id) % 2</code></li>
+</ul>
+</li>
+<li>Pros:
+<ul>
+<li>tends to distribute data evenly</li>
+</ul>
+</li>
+<li>Cons:
+<ul>
+<li>range queries are harder (data is not stored in key order)</li>
+</ul>
+</li>
+</ul>
+<h3 id="range-based-sharding">4.2 Range-based sharding</h3>
+<ul>
+<li>Split by ranges of the shard key.</li>
+<li>Example:
+<ul>
+<li>Shard 1: IDs <code>1–10000</code></li>
+<li>Shard 2: IDs <code>10001–20000</code></li>
+</ul>
+</li>
+<li>Pros:
+<ul>
+<li>efficient for range queries</li>
+</ul>
+</li>
+<li>Cons:
+<ul>
+<li>can create hotspots if new data clusters into a range (e.g., increasing IDs)</li>
+</ul>
+</li>
+</ul>
+<h3 id="geo-based-sharding">4.3 Geo-based sharding</h3>
+<ul>
+<li>Split by region/geography.</li>
+<li>Example:
+<ul>
+<li>Shard NA: North America users</li>
+<li>Shard EU: Europe users</li>
+<li>Shard AS: Asia users</li>
+</ul>
+</li>
+<li>Pros:
+<ul>
+<li>lower latency for users in-region</li>
+</ul>
+</li>
+<li>Cons:
+<ul>
+<li>uneven distribution (some regions may be much larger)</li>
+<li>cross-region queries can be complex</li>
+</ul>
+</li>
+</ul>
+<h3 id="directory-based-sharding">4.4 Directory-based sharding</h3>
+<ul>
+<li>Maintain a lookup table mapping specific keys → shard.</li>
+<li>Pros:
+<ul>
+<li>flexible placement (can move specific keys without changing hashing/ranges)</li>
+</ul>
+</li>
+<li>Cons:
+<ul>
+<li>directory becomes critical infrastructure (must be highly available and fast)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="challenges-with-sharding">5) Challenges with sharding</h2>
+<ul>
+<li><strong>Complexity</strong>
+<ul>
+<li>more moving parts: routing, shard management, migrations, monitoring</li>
+</ul>
+</li>
+<li><strong>Data consistency</strong>
+<ul>
+<li>multi-shard operations are harder to keep consistent</li>
+</ul>
+</li>
+<li><strong>Cross-shard joins</strong>
+<ul>
+<li>joins across shards are expensive and sometimes unsupported</li>
+</ul>
+</li>
+<li><strong>Data rebalancing</strong>
+<ul>
+<li>shards can become uneven as usage grows → requires resharding/migration</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="best-practices-for-sharding">6) Best practices for sharding</h2>
+<ul>
+<li><strong>Choose the right sharding key</strong>
+<ul>
+<li>should distribute load evenly and match access patterns</li>
+<li>avoid keys that create hotspots (e.g., monotonically increasing keys without buffering)</li>
+</ul>
+</li>
+<li><strong>Use consistent hashing</strong>
+<ul>
+<li>reduces data movement when adding/removing shards</li>
+</ul>
+</li>
+<li><strong>Monitor and rebalance</strong>
+<ul>
+<li>watch shard sizes, QPS, latency, storage, CPU</li>
+<li>rebalance when skew appears</li>
+</ul>
+</li>
+<li><strong>Handle cross-shard queries efficiently</strong>
+<ul>
+<li>use query federation, denormalization, or precomputed read models</li>
+<li>avoid scatter/gather for high-QPS endpoints</li>
+</ul>
+</li>
+<li><strong>Plan for growth</strong>
+<ul>
+<li>design how you’ll add shards, migrate data, and keep routing stable as the system scales</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="conclusion-1">7) Conclusion</h2>
+<ul>
+<li>Sharding is a powerful way to scale databases horizontally for massive datasets and traffic.</li>
+<li>It improves performance and scalability, but introduces operational and query complexity.</li>
+<li>Use it when vertical scaling and simpler read-scaling techniques are insufficient, and design the shard key + routing carefully.</li>
+</ul>
+<h1 id="data-compression">Data Compression</h1>
+<h2 id="definition-8">Definition</h2>
+<ul>
+<li><strong>Data compression</strong> is the process of encoding data using fewer bits so it takes <strong>less storage</strong> and <strong>less network bandwidth</strong>.</li>
+<li>Why it matters in system design:
+<ul>
+<li><strong>reduces storage costs</strong> (databases, logs, backups)</li>
+<li><strong>improves performance</strong> (less I/O, faster transfers)</li>
+<li><strong>reduces bandwidth usage</strong> (APIs, streaming, replication)</li>
+</ul>
+</li>
+<li>Compression is everywhere:
+<ul>
+<li>video streaming (avoid huge bandwidth usage and buffering)</li>
+<li>log storage (keep large histories affordable and queryable)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="what-is-data-compression">1) What is data compression?</h2>
+<ul>
+<li>Compression transforms <strong>original data</strong> → <strong>compressed representation</strong>.</li>
+<li>To use the data later:
+<ul>
+<li><strong>decompression</strong> restores the original (lossless) or an approximation (lossy).</li>
+</ul>
+</li>
+<li>Compression is beneficial when:
+<ul>
+<li>storage is expensive (disks, cloud object storage)</li>
+<li>network is a bottleneck (mobile, cross-region traffic)</li>
+<li>I/O is the slow part (reading/writing large datasets)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="types-of-data-compression">2) Types of data compression</h2>
+<h3 id="lossless-compression">2.1 Lossless compression</h3>
+<ul>
+<li>You can recover the <strong>exact original</strong> data after decompression.</li>
+<li>Used for:
+<ul>
+<li>text (JSON, HTML, logs)</li>
+<li>database pages/rows</li>
+<li>executables and binaries where exactness matters</li>
+</ul>
+</li>
+<li>Examples (common families):
+<ul>
+<li>dictionary-based + entropy coding combinations (e.g., DEFLATE-style)</li>
+<li>modern general-purpose compressors (e.g., LZ4/Zstd-style)</li>
+</ul>
+</li>
+</ul>
+<h3 id="lossy-compression">2.2 Lossy compression</h3>
+<ul>
+<li>Decompression does <strong>not</strong> restore the exact original.</li>
+<li>Achieves much higher compression by discarding information humans won’t notice much.</li>
+<li>Used for:
+<ul>
+<li>images, audio, video (streaming media)</li>
+</ul>
+</li>
+<li>Key tradeoff:
+<ul>
+<li>compression ratio vs perceptual quality</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="how-compression-works-internally-high-level">3) How compression works internally (high level)</h2>
+<p>Most compression systems rely on one (or both) of these ideas:</p>
+<h3 id="removing-redundancy-pattern-reuse">3.1 Removing redundancy (pattern reuse)</h3>
+<ul>
+<li>Find repeated sequences and replace them with shorter references.</li>
+<li>Common approach:
+<ul>
+<li>maintain a “dictionary” of seen patterns</li>
+<li>encode repeats as (offset, length) references</li>
+</ul>
+</li>
+</ul>
+<h3 id="encoding-frequent-symbols-with-fewer-bits">3.2 Encoding frequent symbols with fewer bits</h3>
+<ul>
+<li>If some symbols occur more often, represent them with shorter codes.</li>
+<li>This improves average bits per symbol (entropy coding conceptually).</li>
+</ul>
+<p>In practice, many algorithms combine:</p>
+<ul>
+<li><strong>dictionary/pattern compression</strong> + <strong>entropy coding</strong><br>
+to get better ratios.</li>
+</ul>
+<hr>
+<h2 id="real-world-examples-where-compression-helps">4) Real-world examples (where compression helps)</h2>
+<ul>
+<li><strong>Video streaming platforms</strong>
+<ul>
+<li>without compression, HD/4K streams would require extreme bandwidth</li>
+<li>compression reduces buffering and infrastructure cost</li>
+</ul>
+</li>
+<li><strong>Large-scale log storage</strong>
+<ul>
+<li>compress logs to reduce storage cost while still keeping long retention</li>
+</ul>
+</li>
+<li><strong>Databases</strong>
+<ul>
+<li>compress:
+<ul>
+<li>table data (row/column compression)</li>
+<li>indexes</li>
+<li>backups and snapshots</li>
+</ul>
+</li>
+<li>reduces disk usage and I/O</li>
+</ul>
+</li>
+<li><strong>Network payloads</strong>
+<ul>
+<li>compress HTTP responses (JSON) to reduce bandwidth and latency</li>
+</ul>
+</li>
+<li><strong>Replication</strong>
+<ul>
+<li>compress replication streams across regions to reduce transfer cost</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="choosing-the-right-compression-algorithm">5) Choosing the right compression algorithm</h2>
+<p>Selection depends on your bottleneck:</p>
+<ul>
+<li>If <strong>CPU is the bottleneck</strong>
+<ul>
+<li>prefer fast compressors (lower ratio, very fast encode/decode)</li>
+</ul>
+</li>
+<li>If <strong>network/storage is the bottleneck</strong>
+<ul>
+<li>prefer higher compression ratio even if CPU cost is higher</li>
+</ul>
+</li>
+<li>If you need <strong>random access/querying</strong>
+<ul>
+<li>prefer block-based compression so you can decompress only needed blocks</li>
+</ul>
+</li>
+<li>Data characteristics matter:
+<ul>
+<li>text/logs compress well</li>
+<li>already-compressed media (JPEG/MP4) compresses poorly with generic compressors</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="best-practices-for-data-compression">6) Best practices for data compression</h2>
+<ul>
+<li><strong>Measure before and after</strong>
+<ul>
+<li>compression ratio, CPU cost, latency impact</li>
+</ul>
+</li>
+<li><strong>Use compression where it reduces the real bottleneck</strong>
+<ul>
+<li>compressing small payloads may add CPU without meaningful gains</li>
+</ul>
+</li>
+<li><strong>Compress in blocks</strong>
+<ul>
+<li>improves parallelism and partial reads (important for big files/analytics)</li>
+</ul>
+</li>
+<li><strong>Avoid double compression</strong>
+<ul>
+<li>don’t re-compress formats that are already compressed (e.g., JPEG, MP4)</li>
+</ul>
+</li>
+<li><strong>Tune for your workload</strong>
+<ul>
+<li>adjust compression level (trade ratio vs speed)</li>
+</ul>
+</li>
+<li><strong>Monitor failures and timeouts</strong>
+<ul>
+<li>heavy compression can increase tail latency if CPU spikes</li>
+</ul>
+</li>
+</ul>
+</div>
+</body>
+
+</html>

@@ -1,0 +1,653 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Distributed Caching</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="content-delivery-network-cdn">Content Delivery Network (CDN)</h1>
+<h2 id="what-is-a-cdn">1) What is a CDN?</h2>
+<ul>
+<li>A <strong>CDN</strong> is a <strong>geographically distributed network of servers</strong> that delivers content (HTML, JS, CSS, images, videos) from locations closer to users.</li>
+<li>Purpose: reduce <strong>latency</strong> and improve <strong>availability/performance</strong> by reducing physical distance between user and content.</li>
+<li>Instead of every request going to one origin region, users are routed to a nearby <strong>edge server</strong> (PoP).</li>
+</ul>
+<h2 id="how-does-a-cdn-work">2) How does a CDN work?</h2>
+<h3 id="key-components">Key components</h3>
+<ul>
+<li><strong>Origin server</strong>: source of truth (where content lives).</li>
+<li><strong>Edge servers (PoPs)</strong>: distributed caches near users.</li>
+<li><strong>DNS</strong>: routes the user to a nearby edge location (often via geo/latency routing).</li>
+</ul>
+<h3 id="step-by-step-flow">Step-by-step flow</h3>
+<ol>
+<li><strong>User requests content</strong>
+<ul>
+<li>e.g., <code>https://cdn.example.com/images/logo.png</code></li>
+</ul>
+</li>
+<li><strong>DNS resolution</strong>
+<ul>
+<li>DNS returns an IP for a <strong>nearby CDN edge</strong> (not the origin).</li>
+</ul>
+</li>
+<li><strong>Edge cache check</strong>
+<ul>
+<li><strong>Cache hit</strong>: edge returns content immediately.</li>
+<li><strong>Cache miss</strong>: edge fetches from <strong>origin</strong>, returns it to user, and <strong>caches</strong> it.</li>
+</ul>
+</li>
+<li><strong>Subsequent requests</strong>
+<ul>
+<li>served from edge until cache expires.</li>
+</ul>
+</li>
+</ol>
+<h3 id="ttl-and-freshness">TTL and freshness</h3>
+<ul>
+<li>CDNs use <strong>TTL (time-to-live)</strong> to control how long assets stay cached.</li>
+<li>Content refresh can happen via TTL expiry or explicit invalidation/purge.</li>
+</ul>
+<h2 id="benefits-of-using-a-cdn">3) Benefits of using a CDN</h2>
+<ul>
+<li><strong>Faster load times</strong>: lower latency by serving from closest edge.</li>
+<li><strong>Reduced origin load</strong>: offloads static and cacheable traffic.</li>
+<li><strong>Improved availability</strong>: many PoPs reduce single points of failure.</li>
+<li><strong>Scalability</strong>: handles spikes better (flash traffic, viral content).</li>
+<li><strong>Global reach</strong>: consistent experience for users worldwide.</li>
+<li><strong>Security</strong> (often included): DDoS protection, WAF, bot mitigation.</li>
+</ul>
+<h3 id="common-trade-offs">Common trade-offs</h3>
+<ul>
+<li><strong>More complexity</strong>: DNS + cache rules + invalidation strategy.</li>
+<li><strong>Cost</strong>: bandwidth/requests can be expensive at high volume (especially video/software).</li>
+</ul>
+<h2 id="use-cases-of-cdns">4) Use cases of CDNs</h2>
+<ul>
+<li><strong>Website acceleration</strong>: cache static assets (images/CSS/JS) near users.</li>
+<li><strong>Video streaming / OTT</strong>: cache segments near users; supports adaptive bitrate streaming (ABR).</li>
+<li><strong>Gaming</strong>: fast distribution of patches/DLC; reduce download latency.</li>
+<li><strong>Media/news sites</strong>: survive traffic spikes, serve content fast globally.</li>
+<li><strong>Software distribution</strong>: OS updates, app downloads, large installers.</li>
+</ul>
+<h2 id="popular-cdn-providers">5) Popular CDN providers</h2>
+<ul>
+<li><strong>Akamai</strong>: massive global footprint, enterprise-grade performance/security.</li>
+<li><strong>Cloudflare</strong>: strong performance + security suite; widely used (incl. free tier).</li>
+<li><strong>Fastly</strong>: real-time edge caching and edge compute capabilities.</li>
+<li><strong>AWS CloudFront</strong>: deep AWS integration, scalable.</li>
+<li><strong>Google Cloud CDN</strong>: leverages Google’s backbone/network.</li>
+<li><strong>Azure CDN</strong>: integrates well with Microsoft/Azure ecosystem.</li>
+</ul>
+<h2 id="conclusion">Conclusion</h2>
+<ul>
+<li>CDNs are a core piece of modern performance + reliability: they move content closer to users, offload origins, and often add security at the edge.</li>
+<li>The main design work is deciding what to cache, TTLs, and how you handle cache invalidation vs freshness requirements.</li>
+</ul>
+<h1 id="distributed-caching">Distributed Caching</h1>
+<h2 id="what-is-distributed-caching">1) What is Distributed Caching?</h2>
+<ul>
+<li><strong>Distributed caching</strong> stores cached data across <strong>multiple cache nodes</strong> (servers) instead of one machine.</li>
+<li>This lets cache scale <strong>horizontally</strong> to support large datasets and high traffic.</li>
+<li>Typical example: app servers share a <strong>Redis/Memcached cluster</strong>.</li>
+</ul>
+<h2 id="why-use-distributed-caching">2) Why use Distributed Caching?</h2>
+<ol>
+<li><strong>Scalability</strong>
+<ul>
+<li>Add more cache nodes to increase memory capacity and handle more QPS.</li>
+</ul>
+</li>
+<li><strong>Fault tolerance</strong>
+<ul>
+<li>If one node fails, the whole cache doesn’t disappear (especially with replication).</li>
+</ul>
+</li>
+<li><strong>Load balancing</strong>
+<ul>
+<li>Keys are spread across nodes so no single cache machine becomes the bottleneck.</li>
+</ul>
+</li>
+</ol>
+<h2 id="components-of-distributed-caching">3) Components of Distributed Caching</h2>
+<ul>
+<li><strong>Cache nodes</strong>: machines that store key/value data.</li>
+<li><strong>Client library (cache client)</strong>:
+<ul>
+<li>decides which node to talk to for a given key</li>
+<li>handles retries, timeouts, connection pooling</li>
+</ul>
+</li>
+<li><strong>Consistent hashing</strong>:
+<ul>
+<li>maps keys to nodes with minimal reshuffling when nodes join/leave.</li>
+</ul>
+</li>
+<li><strong>Sharding/partitioning</strong>:
+<ul>
+<li>splitting keyspace across nodes (often via hashing).</li>
+</ul>
+</li>
+<li><strong>Replication</strong> (optional but common):
+<ul>
+<li>copies data to other nodes to survive failures.</li>
+</ul>
+</li>
+<li><strong>Eviction policies</strong>:
+<ul>
+<li>LRU/LFU/TTL to free memory.</li>
+</ul>
+</li>
+<li><strong>Coordination/synchronization</strong>:
+<ul>
+<li>distributed locks/consensus patterns when multiple nodes/services need safe updates.</li>
+</ul>
+</li>
+</ul>
+<h2 id="dedicated-cache-servers-vs-co-located-cache">4) Dedicated cache servers vs co-located cache</h2>
+<h3 id="dedicated-cache-servers">Dedicated cache servers</h3>
+<ul>
+<li>Cache runs on separate machines from app servers.</li>
+<li><strong>Pros</strong>: independent scaling, resource isolation.</li>
+<li><strong>Cons</strong>: more cost, extra network hop latency.</li>
+</ul>
+<h3 id="co-located-cache">Co-located cache</h3>
+<ul>
+<li>Cache runs on the same machine as the app.</li>
+<li><strong>Pros</strong>: very low latency, cheaper for small/medium setups.</li>
+<li><strong>Cons</strong>: resource contention (CPU/RAM), harder scaling, harder invalidation/consistency across instances.</li>
+</ul>
+<h2 id="how-distributed-caching-works-end-to-end">5) How distributed caching works (end-to-end)</h2>
+<ol>
+<li><strong>Data distribution</strong>
+<ul>
+<li>client hashes the key → picks cache node.</li>
+</ul>
+</li>
+<li><strong>Data retrieval</strong>
+<ul>
+<li>app requests key:
+<ul>
+<li><strong>hit</strong>: value returned from chosen node</li>
+<li><strong>miss</strong>: app fetches from DB/API and caches it (often via cache-aside)</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Replication (if enabled)</strong>
+<ul>
+<li>primary stores the key and replicates to one/more replicas.</li>
+</ul>
+</li>
+<li><strong>Invalidation/expiration</strong>
+<ul>
+<li>TTL-based expiry or explicit invalidation on writes.</li>
+</ul>
+</li>
+<li><strong>Eviction</strong>
+<ul>
+<li>when memory is full, eviction policy removes old/low-value keys.</li>
+</ul>
+</li>
+</ol>
+<h2 id="challenges-in-distributed-caching">6) Challenges in distributed caching</h2>
+<ul>
+<li><strong>Consistency</strong>
+<ul>
+<li>writes can make cached values stale; replicas may lag.</li>
+</ul>
+</li>
+<li><strong>Invalidation complexity</strong>
+<ul>
+<li>especially for derived keys (lists/aggregates).</li>
+</ul>
+</li>
+<li><strong>Network partitions</strong>
+<ul>
+<li>nodes may become unreachable; clients must handle timeouts/failover.</li>
+</ul>
+</li>
+<li><strong>Rebalancing</strong>
+<ul>
+<li>adding/removing nodes can cause key movement (consistent hashing reduces disruption).</li>
+</ul>
+</li>
+<li><strong>Hot keys</strong>
+<ul>
+<li>one key becomes extremely popular and overloads a single node.</li>
+</ul>
+</li>
+</ul>
+<h2 id="best-practices">7) Best practices</h2>
+<ul>
+<li>Cache <strong>judiciously</strong> (hot, read-heavy, expensive-to-compute data).</li>
+<li>Use sensible <strong>TTLs</strong> (avoid infinite staleness).</li>
+<li>Prefer <strong>cache-aside</strong> for general use; add stampede protection for hot keys.</li>
+<li>Monitor:
+<ul>
+<li>hit ratio, p95/p99 latency, memory usage, eviction rate, error rate.</li>
+</ul>
+</li>
+<li>Plan for failures:
+<ul>
+<li>retries with backoff, circuit breakers, “fail open” to DB where appropriate.</li>
+</ul>
+</li>
+<li>Use <strong>cache warming</strong> for critical hot keys after deploys/restarts.</li>
+</ul>
+<h2 id="popular-distributed-caching-solutions">8) Popular distributed caching solutions</h2>
+<ul>
+<li><strong>Redis</strong>
+<ul>
+<li>rich data structures, replication, optional persistence; common for sessions + caching.</li>
+</ul>
+</li>
+<li><strong>Memcached</strong>
+<ul>
+<li>simple, very fast, pure in-memory, no persistence; great for basic KV caching.</li>
+</ul>
+</li>
+<li><strong>AWS ElastiCache</strong>
+<ul>
+<li>managed Redis/Memcached, multi-AZ, automated failover, scaling.</li>
+</ul>
+</li>
+</ul>
+<h2 id="conclusion-1">9) Conclusion</h2>
+<ul>
+<li>Distributed caching is essential at scale for performance and cost control.</li>
+<li>It improves scalability and resilience, but adds real complexity: consistency, invalidation, partitions, and hot-key management.</li>
+</ul>
+<h1 id="cache-invalidation">Cache Invalidation</h1>
+<h2 id="what-is-cache-invalidation">What is Cache Invalidation?</h2>
+<ul>
+<li><strong>Cache invalidation</strong> = removing or updating cache entries when the <strong>source of truth</strong> (usually DB) changes.</li>
+<li>The goal is to avoid serving <strong>stale data</strong> beyond what your system can tolerate.</li>
+<li>The moment you add a cache, you effectively have <strong>two copies</strong> of data (DB + cache). Keeping them aligned is the hard part.</li>
+</ul>
+<hr>
+<h2 id="why-is-cache-invalidation-hard">Why is Cache Invalidation Hard?</h2>
+<p>Common reasons it’s tricky in real systems:</p>
+<ul>
+<li><strong>Timing gaps</strong>: DB updated, cache not updated yet → users see old value.</li>
+<li><strong>Multiple cache keys</strong> for the same logical data:
+<ul>
+<li><code>user:123</code> plus <code>user:123:profile</code> plus <code>feed:user:123:page:1</code></li>
+<li>invalidating <em>all</em> related keys correctly is hard.</li>
+</ul>
+</li>
+<li><strong>Distributed systems</strong>: multiple app instances + cache shards/replicas → propagation delays and partial failures.</li>
+<li><strong>Race conditions</strong>: concurrent reads/writes can reintroduce stale data after you invalidate.</li>
+<li><strong>Failures</strong>: what if DB write succeeds but invalidation fails? Or cache is temporarily unavailable?</li>
+<li><strong>Trade-offs</strong>: strong freshness often costs performance; high performance often tolerates some staleness.</li>
+</ul>
+<hr>
+<h2 id="invalidation-strategies">Invalidation Strategies</h2>
+<ol>
+<li><strong>TTL-based expiration</strong></li>
+</ol>
+<ul>
+<li>Every cache entry expires after a fixed time.</li>
+<li>Pros: simplest; self-healing even if invalidation is missed.</li>
+<li>Cons: staleness up to TTL; hot keys expiring together can cause stampedes.</li>
+</ul>
+<ol start="2">
+<li><strong>Explicit invalidation (delete-on-write)</strong></li>
+</ol>
+<ul>
+<li>On DB update, delete relevant cache keys.</li>
+<li>Pros: usually freshest; common with cache-aside.</li>
+<li>Cons: must know and delete every related key; failures can leave stale data.</li>
+</ul>
+<ol start="3">
+<li><strong>Write-through</strong></li>
+</ol>
+<ul>
+<li>Update DB and cache together (cache orchestrates write).</li>
+<li>Pros: strong read-after-write consistency.</li>
+<li>Cons: higher write latency; more coupling/complexity.</li>
+</ul>
+<ol start="4">
+<li><strong>Write-behind (write-back)</strong></li>
+</ol>
+<ul>
+<li>Update cache immediately, persist to DB asynchronously.</li>
+<li>Pros: very fast writes.</li>
+<li>Cons: durability risk + DB may lag behind cache.</li>
+</ul>
+<ol start="5">
+<li><strong>Event-driven invalidation</strong></li>
+</ol>
+<ul>
+<li>DB write emits an event (Kafka/pubsub/CDC), subscribers invalidate/update caches.</li>
+<li>Pros: works across services; scalable.</li>
+<li>Cons: eventual consistency; requires reliable event pipeline.</li>
+</ul>
+<hr>
+<h2 id="race-conditions-and-solutions">Race Conditions and Solutions</h2>
+<p>A classic race:</p>
+<ul>
+<li>Thread A reads (miss) → fetches old value from DB</li>
+<li>Thread B updates DB and invalidates cache</li>
+<li>Thread A writes old value into cache → stale cache resurrected</li>
+</ul>
+<p>Common mitigations:</p>
+<ul>
+<li><strong>Write-after-read protection</strong> (compare versions):
+<ul>
+<li>include a version/timestamp; only set cache if still current.</li>
+</ul>
+</li>
+<li><strong>Locks / request coalescing</strong> around cache rebuild:
+<ul>
+<li>only one request repopulates a key; others wait.</li>
+</ul>
+</li>
+<li><strong>Cache-aside discipline</strong>:
+<ul>
+<li>invalidate after DB commit; avoid “set cache then write DB” ordering.</li>
+</ul>
+</li>
+<li><strong>Use monotonic fields</strong>:
+<ul>
+<li>store <code>updated_at</code>/version and reject older writes into cache.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="invalidation-in-distributed-systems">Invalidation in Distributed Systems</h2>
+<p>Extra complexities:</p>
+<ul>
+<li><strong>Sharded caches</strong>: keys spread across nodes; invalidation must hit the correct shard.</li>
+<li><strong>Replicas</strong>: replication lag can serve stale reads if you read from replicas.</li>
+<li><strong>Multi-layer caching</strong>:
+<ul>
+<li>browser/CDN/app-local/distributed cache all may need different TTL/invalidation rules.</li>
+</ul>
+</li>
+<li><strong>Cross-service ownership</strong>:
+<ul>
+<li>one service updates data; multiple services cache it → needs events/CDC or a single caching authority.</li>
+</ul>
+</li>
+</ul>
+<p>Typical approaches:</p>
+<ul>
+<li>Prefer <strong>single writer ownership</strong> per data domain.</li>
+<li>Use <strong>event-driven invalidation</strong> for cross-service cache coherence.</li>
+<li>Use <strong>versioned keys</strong> (<code>v2:user:123</code>) to avoid breaking changes and reduce stale-format issues.</li>
+</ul>
+<hr>
+<h2 id="best-practices-production">Best Practices (production)</h2>
+<ul>
+<li>Always set <strong>TTLs</strong> (even if you also invalidate) to prevent “stale forever”.</li>
+<li>Keep cache keys <strong>discoverable and minimal</strong>; avoid too many derived keys without a plan.</li>
+<li>Make invalidation <strong>idempotent</strong> (deleting twice is fine).</li>
+<li>Decide your failure policy:
+<ul>
+<li><strong>fail open</strong> (bypass cache, hit DB) vs serve stale vs error.</li>
+</ul>
+</li>
+<li>Monitor:
+<ul>
+<li>hit ratio, miss spikes, eviction rate, DB QPS, cache latency, invalidation error rate.</li>
+</ul>
+</li>
+<li>Treat “cache correctness” like an SLO: define acceptable staleness for each data type.</li>
+</ul>
+<hr>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Cache invalidation is hard because it mixes correctness, concurrency, and distributed failures.</li>
+<li>Use a combination of strategies (often <strong>explicit invalidation + TTL</strong>) and protect against races.</li>
+<li>In distributed systems, event-driven approaches (pub/sub/CDC) and clear ownership boundaries make invalidation manageable.</li>
+</ul>
+<h1 id="cache-stampede-thundering-herd">Cache Stampede (Thundering Herd)</h1>
+<h2 id="what-is-a-cache-stampede">What is a Cache Stampede?</h2>
+<ul>
+<li>A <strong>cache stampede</strong> happens when a <strong>hot cache key</strong> expires (or is invalidated) and <strong>many requests miss at the same time</strong>.</li>
+<li>All those requests then hit the database (or recompute) <strong>simultaneously</strong>, often doing the <em>same work</em> repeatedly.</li>
+<li>Result: the cache, which normally protects the DB, temporarily becomes the cause of overload.</li>
+</ul>
+<hr>
+<h2 id="why-does-it-happen">Why Does It Happen?</h2>
+<p>Common triggers:</p>
+<ul>
+<li><strong>TTL expiration on a popular key</strong>
+<ul>
+<li>thousands of users request the same item (product page, feed, config) right after expiry.</li>
+</ul>
+</li>
+<li><strong>Mass invalidation</strong>
+<ul>
+<li>deployment clears cache, versioned key change, bulk purge, “invalidate all”.</li>
+</ul>
+</li>
+<li><strong>Cold start</strong>
+<ul>
+<li>cache node restart or a region failover causes lots of misses at once.</li>
+</ul>
+</li>
+<li><strong>Synchronized TTLs</strong>
+<ul>
+<li>many keys share the same TTL and were created around the same time → they expire together.</li>
+</ul>
+</li>
+</ul>
+<p>Root cause: <strong>no coordination</strong> on who is allowed to rebuild the cache entry.</p>
+<hr>
+<h2 id="the-impact-on-your-system">The Impact on Your System</h2>
+<ul>
+<li><strong>DB overload</strong>: sudden QPS spike, CPU saturation, connection pool exhaustion.</li>
+<li><strong>Latency spike</strong>: p95/p99 latencies shoot up; timeouts start.</li>
+<li><strong>Cascading failures</strong>: upstream services retry, making load even worse.</li>
+<li><strong>Lower availability</strong>: even unrelated endpoints may slow down if DB is shared.</li>
+<li><strong>Cost spike</strong>: autoscaling may kick in due to temporary burst.</li>
+</ul>
+<hr>
+<h2 id="prevention-strategies">Prevention Strategies</h2>
+<h3 id="request-coalescing--single-flight-locking">1) Request Coalescing / Single-flight (Locking)</h3>
+<ul>
+<li>Ensure only <strong>one</strong> request recomputes/fetches the value on miss.</li>
+<li>Others wait (briefly) and then read the newly populated cache.</li>
+<li>Implementation options:
+<ul>
+<li>distributed lock (Redis lock) per key</li>
+<li>in-process lock for local caches</li>
+</ul>
+</li>
+</ul>
+<h3 id="stale-while-revalidate-serve-stale--refresh-in-background">2) Stale-While-Revalidate (Serve stale + refresh in background)</h3>
+<ul>
+<li>When TTL expires:
+<ul>
+<li>serve <strong>slightly stale</strong> value</li>
+<li>one worker refreshes cache asynchronously</li>
+</ul>
+</li>
+<li>Great when small staleness is acceptable (feeds, prices with tolerance).</li>
+</ul>
+<h3 id="probabilistic-early-expiration-jitter-ttl">3) Probabilistic Early Expiration (Jitter TTL)</h3>
+<ul>
+<li>Add randomness to TTL so hot keys don’t expire at the same instant:
+<ul>
+<li>TTL = baseTTL ± random jitter</li>
+</ul>
+</li>
+<li>Or refresh a key slightly before expiry with some probability.</li>
+</ul>
+<h3 id="cache-warming--preloading">4) Cache Warming / Preloading</h3>
+<ul>
+<li>Preload the “hot set” after deploy/restart:
+<ul>
+<li>top products, config, popular feeds</li>
+</ul>
+</li>
+<li>Avoids the initial cold-start miss storm.</li>
+</ul>
+<h3 id="rate-limit-rebuilds--backpressure">5) Rate-limit rebuilds / Backpressure</h3>
+<ul>
+<li>If many rebuilds are triggered, throttle DB fetches:
+<ul>
+<li>queue rebuild requests</li>
+<li>limit concurrent cache fills per service/node</li>
+</ul>
+</li>
+</ul>
+<h3 id="use-a-secondary-fallback">6) Use a secondary fallback</h3>
+<ul>
+<li>If cache miss and DB is overloaded:
+<ul>
+<li>return a degraded response</li>
+<li>or serve last-known snapshot from another store</li>
+</ul>
+</li>
+<li>Not always possible, but helps availability.</li>
+</ul>
+<hr>
+<h2 id="monitoring-and-detection">Monitoring and Detection</h2>
+<p>Metrics and signals that usually reveal a stampede:</p>
+<ul>
+<li><strong>Cache hit ratio</strong> sudden drop (especially for a hot prefix/key)</li>
+<li><strong>DB QPS</strong> sudden spike with repeated identical queries</li>
+<li>Increased <strong>cache miss latency</strong> and upstream timeouts</li>
+<li>Elevated <strong>eviction/expiry</strong> rates (many keys expiring together)</li>
+<li>Increased retries / 5xx rates</li>
+</ul>
+<p>Practical alerts:</p>
+<ul>
+<li>hit ratio drops below threshold</li>
+<li>DB CPU/connection pool near saturation</li>
+<li>“top N query” becomes a single query dominating traffic</li>
+</ul>
+<hr>
+<h2 id="summary-1">Summary</h2>
+<ul>
+<li>Cache stampede = many simultaneous misses for the same hot key → DB meltdown.</li>
+<li>Prevent it by coordinating rebuilds (single-flight), spreading expirations (jitter), serving stale while refreshing, and warming hot keys.</li>
+<li>Detect early via hit ratio + DB QPS + latency spikes.</li>
+</ul>
+<h1 id="cache-warming">Cache Warming</h1>
+<h2 id="what-is-cache-warming">What is Cache Warming?</h2>
+<ul>
+<li><strong>Cache warming</strong> = intentionally <strong>pre-populating</strong> a cache with important data before (or as) real traffic hits.</li>
+<li>Goal: avoid the “empty cache → everything hits DB” situation after:
+<ul>
+<li>deployments</li>
+<li>restarts</li>
+<li>failovers</li>
+<li>cache flushes</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="the-cold-cache-problem">The Cold Cache Problem</h2>
+<ul>
+<li>A <strong>cold cache</strong> means hit ratio is near 0%.</li>
+<li>Effects:
+<ul>
+<li>every request becomes a <strong>cache miss</strong></li>
+<li>DB/API traffic spikes dramatically (often 10–20×)</li>
+<li>latency increases (miss path is slower)</li>
+<li>risk of <strong>timeouts</strong>, <strong>rate limits</strong>, or even outages</li>
+</ul>
+</li>
+<li>It can also create a <strong>stampede</strong> effect: many identical misses at once overload the DB.</li>
+</ul>
+<hr>
+<h2 id="when-you-need-cache-warming">When You Need Cache Warming</h2>
+<p>Cache warming is most valuable when:</p>
+<ul>
+<li>You have <strong>high read traffic</strong> and a clear “hot set” of keys.</li>
+<li>Your DB is already near capacity and can’t absorb big miss storms.</li>
+<li>You do frequent deploys/restarts and observe miss spikes.</li>
+<li>You rely on distributed caches that may be flushed or scaled.</li>
+<li>Your system has strict latency SLOs (p99) where cold misses hurt UX.</li>
+</ul>
+<p>If your workload is small or your DB has plenty of headroom, passive warming may be enough.</p>
+<hr>
+<h2 id="warming-strategies">Warming Strategies</h2>
+<h3 id="passive-warming-lazy-fill">1) Passive warming (lazy fill)</h3>
+<ul>
+<li>Do nothing special: cache fills naturally as users request data.</li>
+<li>Pros: simplest.</li>
+<li>Cons: initial users pay latency + DB load spike.</li>
+</ul>
+<h3 id="active-warming-preload-hot-keys">2) Active warming (preload hot keys)</h3>
+<ul>
+<li>Preload known hot keys before sending full traffic.</li>
+<li>Examples:
+<ul>
+<li>top N products</li>
+<li>trending feeds</li>
+<li>configuration/reference data</li>
+</ul>
+</li>
+<li>Pros: avoids DB spike and stabilizes latency faster.</li>
+<li>Cons: requires knowing what to preload; can itself overload DB if done too aggressively.</li>
+</ul>
+<h3 id="gradual-rollout--traffic-ramp">3) Gradual rollout / traffic ramp</h3>
+<ul>
+<li>Combine with deployments:
+<ul>
+<li>warm cache on a subset of instances</li>
+<li>slowly shift traffic (blue/green, canary)</li>
+</ul>
+</li>
+<li>This prevents “all nodes cold at once”.</li>
+</ul>
+<h3 id="scheduledbackground-refresh">4) Scheduled/background refresh</h3>
+<ul>
+<li>Continuously refresh hot keys so they rarely expire:
+<ul>
+<li>periodic job updates cache entries ahead of TTL</li>
+</ul>
+</li>
+<li>Often combined with <strong>stale-while-revalidate</strong>.</li>
+</ul>
+<h3 id="warm-from-logsevents">5) Warm from logs/events</h3>
+<ul>
+<li>Use real production access logs (“top keys”) or event streams to choose what to warm.</li>
+<li>More accurate than guessing.</li>
+</ul>
+<hr>
+<h2 id="identifying-what-to-warm">Identifying What to Warm</h2>
+<p>Focus on keys that dominate traffic (80/20 rule):</p>
+<ul>
+<li>“Top 1,000 items = 80% of reads” type distributions</li>
+<li>Use signals like:
+<ul>
+<li>API access logs</li>
+<li>CDN logs</li>
+<li>DB query frequency</li>
+<li>cache miss logs</li>
+</ul>
+</li>
+<li>Warm:
+<ul>
+<li>frequently read, relatively stable items</li>
+<li>expensive queries/aggregations</li>
+<li>reference/config data used on most requests</li>
+</ul>
+</li>
+</ul>
+<p>Avoid:</p>
+<ul>
+<li>highly personalized or rarely reused keys (low benefit)</li>
+<li>very large objects (memory pressure)</li>
+</ul>
+<hr>
+<h2 id="summary-2">Summary</h2>
+<ul>
+<li>Cache warming prevents cold-start outages by preloading the <strong>hot set</strong>.</li>
+<li>Use passive warming if you can tolerate initial misses; use active warming + ramp-up if DB load and latency spikes are risky.</li>
+<li>Choose warm targets using real traffic data, and apply warming gradually to avoid creating the same spike you’re trying to prevent.</li>
+</ul>
+</div>
+</body>
+
+</html>

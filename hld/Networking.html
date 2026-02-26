@@ -1,0 +1,357 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Networking</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="osi-model">OSI Model</h1>
+<ul>
+<li><strong>OSI (7-layer) model</strong>: conceptual framework for how data moves between apps over a network.</li>
+<li>Purpose: <strong>standardize communication</strong>, ensure <strong>interoperability</strong>, enable <strong>modular design + troubleshooting</strong>.</li>
+</ul>
+<h2 id="layers-top-→-bottom">7 layers (top → bottom)</h2>
+<ol>
+<li><strong>L7 Application</strong>: user-facing network services
+<ul>
+<li>ex: HTTP/HTTPS, DNS, SMTP, FTP, SSH, gRPC, WebSocket</li>
+</ul>
+</li>
+<li><strong>L6 Presentation</strong>: data format + <strong>encryption</strong> + <strong>compression</strong> + serialization
+<ul>
+<li>ex: TLS/SSL, JSON, XML, Protobuf, MIME</li>
+</ul>
+</li>
+<li><strong>L5 Session</strong>: establish/manage/terminate sessions (conceptually)
+<ul>
+<li>ex: RPC sessions, WebSocket connection mgmt (often blurred in TCP/IP)</li>
+</ul>
+</li>
+<li><strong>L4 Transport</strong>: end-to-end delivery between processes; ports; reliability
+<ul>
+<li>ex: TCP, UDP</li>
+</ul>
+</li>
+<li><strong>L3 Network</strong>: logical addressing + routing across networks
+<ul>
+<li>ex: IP, ICMP, OSPF, BGP (routers)</li>
+</ul>
+</li>
+<li><strong>L2 Data Link</strong>: local-link delivery; framing; MAC addressing; error detection
+<ul>
+<li>ex: Ethernet, Wi‑Fi, ARP (switches)</li>
+</ul>
+</li>
+<li><strong>L1 Physical</strong>: raw bits over medium (signals)
+<ul>
+<li>ex: cables, fiber, radio; hubs/repeaters</li>
+</ul>
+</li>
+</ol>
+<h2 id="encapsulation-core-concept">Encapsulation (core concept)</h2>
+<ul>
+<li>Sender: each layer <strong>adds headers</strong> (and sometimes trailers) → data becomes:
+<ul>
+<li>HTTP message → (TLS encrypted data) → TCP segment → IP packet → Ethernet frame → bits</li>
+</ul>
+</li>
+<li>Receiver: layers <strong>strip</strong> their headers in reverse (<strong>decapsulation</strong>).</li>
+</ul>
+<h2 id="quick-example-https-request-flow-high-level">Quick example: HTTPS request flow (high level)</h2>
+<ul>
+<li>L7: HTTP request created</li>
+<li>L6/L5: TLS encrypts + session managed</li>
+<li>L4: TCP adds ports (e.g., dst 443)</li>
+<li>L3: IP adds src/dst IP</li>
+<li>L2: Ethernet/Wi‑Fi adds MAC addresses for next hop</li>
+<li>L1: transmitted as signals; receiver reverses the steps</li>
+</ul>
+<h2 id="osi-vs-tcpip-what’s-implemented">OSI vs TCP/IP (what’s implemented)</h2>
+<ul>
+<li><strong>TCP/IP model (4 layers)</strong> maps roughly to OSI:
+<ul>
+<li><strong>Application</strong> ≈ OSI L5–L7</li>
+<li><strong>Transport</strong> ≈ OSI L4</li>
+<li><strong>Internet</strong> ≈ OSI L3</li>
+<li><strong>Network Access</strong> ≈ OSI L1–L2</li>
+</ul>
+</li>
+<li>In practice, layer boundaries can <strong>blur</strong> (e.g., HTTPS spans multiple OSI layers).</li>
+</ul>
+<h1 id="ip-addresses">IP Addresses</h1>
+<ul>
+<li><strong>IP (Internet Protocol)</strong>: addressing + routing rules at <strong>OSI Layer 3 (Network)</strong>.</li>
+<li><strong>IP address</strong>: unique numeric label for a device’s <strong>network interface</strong>.
+<ul>
+<li><strong>Identification</strong>: who is sending/receiving</li>
+<li><strong>Location addressing</strong>: where to route packets (which network)</li>
+</ul>
+</li>
+</ul>
+<h2 id="structure-network-id--host-id">Structure (Network ID + Host ID)</h2>
+<ul>
+<li>IP is split into:
+<ul>
+<li><strong>Network ID</strong>: identifies the network (routers mainly care about this)</li>
+<li><strong>Host ID</strong>: identifies the specific device on that network</li>
+</ul>
+</li>
+<li>Example: <code>192.168.1.10</code> (common /24)
+<ul>
+<li>Network: <code>192.168.1</code></li>
+<li>Host: <code>10</code></li>
+</ul>
+</li>
+</ul>
+<h2 id="ipv4">IPv4</h2>
+<ul>
+<li><strong>32-bit</strong> → ~<strong>4.3B</strong> addresses (<code>2^32</code>)</li>
+<li>Format: <strong>dotted decimal</strong> <code>a.b.c.d</code> (each octet 0–255)</li>
+<li>Old <strong>classes</strong> (historical): A / B / C (mostly replaced by CIDR)</li>
+<li>Main issue: <strong>address exhaustion</strong></li>
+</ul>
+<h2 id="ipv6">IPv6</h2>
+<ul>
+<li><strong>128-bit</strong> → enormous address space (<code>2^128</code>)</li>
+<li>Format: <strong>8 groups hex</strong> separated by <code>:</code>; zeros can be compressed</li>
+<li>Improvements:
+<ul>
+<li><strong>SLAAC</strong> (self-configure addresses)</li>
+<li>Less need for <strong>NAT</strong> (address space is huge)</li>
+<li><strong>IPsec</strong> support is built-in/mandatory in spec</li>
+<li>More efficient routing (simpler headers)</li>
+</ul>
+</li>
+</ul>
+<h2 id="public-vs-private-ip">Public vs Private IP</h2>
+<ul>
+<li><strong>Public IP</strong>: globally unique, internet-routable (assigned by ISP).</li>
+<li><strong>Private IP</strong>: used inside local networks; not routable on public internet.
+<ul>
+<li>Private ranges:
+<ul>
+<li><code>10.0.0.0/8</code></li>
+<li><code>172.16.0.0/12</code></li>
+<li><code>192.168.0.0/16</code></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>NAT</strong>: router maps many private devices → one public IP; routes responses back internally.</li>
+</ul>
+<h2 id="static-vs-dynamic">Static vs Dynamic</h2>
+<ul>
+<li><strong>Static IP</strong>: manually assigned, stable (common for servers); more management/cost.</li>
+<li><strong>Dynamic IP (DHCP)</strong>: leased automatically; may change (common for user devices).</li>
+</ul>
+<h2 id="subnetting--cidr">Subnetting + CIDR</h2>
+<ul>
+<li><strong>Subnetting</strong>: split networks by borrowing host bits → smaller subnets (performance/security/organization).</li>
+<li><strong>CIDR</strong>: <code>/N</code> = number of <strong>network bits</strong> (replaces classful addressing).
+<ul>
+<li><code>192.168.1.0/24</code> → mask <code>255.255.255.0</code> → ~254 hosts</li>
+<li><code>192.168.1.0/26</code> → mask <code>255.255.255.192</code> → splits /24 into 4 subnets (~62 hosts each)</li>
+</ul>
+</li>
+</ul>
+<h2 id="special-addresses">Special addresses</h2>
+<ul>
+<li><strong>Loopback</strong>: <code>127.0.0.1</code> (IPv4), <code>::1</code> (IPv6) = localhost (self).</li>
+<li><strong>Broadcast</strong> (IPv4 subnet-wide): e.g., <code>192.168.1.255</code> for <code>192.168.1.0/24</code>.</li>
+<li><strong>Link-local</strong>: <code>169.254.0.0/16</code> (auto-assigned when no DHCP).</li>
+<li><strong>Multicast</strong>: one-to-many group addressing.</li>
+</ul>
+<h1 id="tcp-vs-udp-transport-layer--osi-l4">TCP vs UDP (Transport Layer / OSI L4)</h1>
+<ul>
+<li><strong>Transport layer</strong>: app-to-app delivery (process-to-process), unlike IP (host-to-host).</li>
+<li>Key responsibilities: <strong>segmentation/reassembly</strong>, delivery model, <strong>flow + congestion control</strong>.</li>
+</ul>
+<h2 id="tcp-transmission-control-protocol">TCP (Transmission Control Protocol)</h2>
+<ul>
+<li><strong>Connection-oriented</strong>: establishes connection before data.</li>
+<li><strong>Reliable + ordered</strong> delivery:
+<ul>
+<li>sequence numbers + <strong>ACKs</strong> + <strong>retransmissions</strong></li>
+<li>detects corruption (checksum) and resends</li>
+</ul>
+</li>
+<li><strong>Flow control</strong>: sliding window prevents overwhelming receiver.</li>
+<li><strong>Congestion control</strong>: slows down when network is congested.</li>
+<li>Lifecycle:
+<ul>
+<li><strong>3-way handshake</strong>: SYN → SYN-ACK → ACK</li>
+<li>data transfer with ACKs/window</li>
+<li>graceful close: FIN/ACK exchange</li>
+</ul>
+</li>
+</ul>
+<h2 id="udp-user-datagram-protocol">UDP (User Datagram Protocol)</h2>
+<ul>
+<li><strong>Connectionless</strong>: no handshake; send immediately.</li>
+<li><strong>Best-effort</strong>:
+<ul>
+<li>no ACKs, no retransmit, no ordering guarantee</li>
+</ul>
+</li>
+<li><strong>Lightweight</strong>: small header, low overhead → low latency.</li>
+<li>Each packet (datagram) is independent.</li>
+</ul>
+<h2 id="key-trade-offs">Key trade-offs</h2>
+<ul>
+<li><strong>Latency</strong>: UDP lower (no handshake/ACK delay); TCP adds setup + retransmission delay.</li>
+<li><strong>Reliability/data integrity</strong>: TCP strong; UDP app must handle loss/order if needed.</li>
+<li><strong>Throughput</strong>:
+<ul>
+<li>TCP may throttle due to congestion control (good internet citizenship).</li>
+<li>UDP can push faster but risks more loss if you over-send.</li>
+</ul>
+</li>
+<li><strong>Resources</strong>: TCP uses more state/CPU/memory; UDP is simpler.</li>
+</ul>
+<h2 id="modern-note-quic--http3">Modern note: QUIC / HTTP/3</h2>
+<ul>
+<li>Runs over <strong>UDP</strong> to avoid TCP handshake cost.</li>
+<li>Implements TCP-like reliability + congestion control + streams itself.</li>
+<li>Built-in encryption (TLS 1.3) + multiplexing without head-of-line blocking.</li>
+</ul>
+<h2 id="when-to-choose">When to choose</h2>
+<ul>
+<li>Use <strong>TCP</strong> when you need <strong>guaranteed, ordered delivery</strong> (correctness first).</li>
+<li>Use <strong>UDP</strong> when you need <strong>lowest latency</strong> and can tolerate some loss (timeliness first).</li>
+<li>Often <strong>hybrid</strong>: TCP for critical API/auth, UDP for real-time/telemetry; QUIC for modern web/streaming.</li>
+</ul>
+<h2 id="common-use-cases">Common use cases</h2>
+<ul>
+<li><strong>TCP</strong>: HTTP/HTTPS, email, file transfer, databases, most APIs.</li>
+<li><strong>UDP</strong>: live streaming, gaming, VoIP, DNS (classic example).</li>
+</ul>
+<h1 id="dns-domain-name-system">DNS (Domain Name System)</h1>
+<ul>
+<li><strong>DNS</strong>: distributed, hierarchical “internet phonebook” that maps <strong>domain names → IP addresses</strong>.</li>
+<li>Why it exists: humans use names (<code>www.example.com</code>), networks route via IPs (<code>93.184.216.34</code>).</li>
+</ul>
+<h2 id="how-dns-resolution-works-simplified">How DNS resolution works (simplified)</h2>
+<ol>
+<li>Client asks a <strong>recursive resolver</strong> (ISP / public like Google/Cloudflare).</li>
+<li>Resolver queries <strong>Root</strong> server → gets where the <strong>TLD</strong> servers are.</li>
+<li>Resolver queries <strong>TLD</strong> server (e.g., <code>.com</code>) → gets where the domain’s <strong>authoritative</strong> servers are.</li>
+<li>Resolver queries <strong>authoritative</strong> server → gets the final record (IP).</li>
+<li>Resolver returns IP to client (and usually <strong>caches</strong> it).</li>
+</ol>
+<h3 id="recursive-vs-iterative-idea">Recursive vs iterative (idea)</h3>
+<ul>
+<li><strong>Recursive</strong>: resolver does all the work and returns final answer to client.</li>
+<li><strong>Iterative</strong>: each DNS server returns the best “next pointer” it can (client/resolver follows referrals).</li>
+</ul>
+<h2 id="dns-hierarchy">DNS hierarchy</h2>
+<ul>
+<li><strong>Root</strong> → <strong>TLD</strong> (<code>.com</code>, <code>.org</code>) → <strong>domain</strong> (<code>example.com</code>) → <strong>subdomain</strong> (<code>www.example.com</code>)</li>
+</ul>
+<h2 id="main-dns-components">Main DNS components</h2>
+<ul>
+<li><strong>Root name servers</strong>: entry point; direct to TLD servers (13 logical: A–M).</li>
+<li><strong>TLD servers</strong>: direct to authoritative servers for that TLD.</li>
+<li><strong>Authoritative name servers</strong>: source of truth for a domain’s DNS records (A/AAAA/MX/etc.).</li>
+<li><strong>Resolvers (recursive)</strong>: query on behalf of clients; <strong>cache</strong> results.</li>
+</ul>
+<h2 id="caching--ttl">Caching + TTL</h2>
+<ul>
+<li>Resolvers cache answers for <strong>TTL (time-to-live)</strong>.</li>
+<li>Benefits:
+<ul>
+<li>lower latency</li>
+<li>less load on root/TLD/authoritative servers</li>
+<li>better scalability</li>
+</ul>
+</li>
+</ul>
+<h2 id="key-takeaway">Key takeaway</h2>
+<ul>
+<li>DNS scales because it’s <strong>hierarchical + distributed + heavily cached</strong> (not one central database).</li>
+</ul>
+<h1 id="checksums">Checksums</h1>
+<ul>
+<li><strong>Checksum</strong>: a computed <strong>fingerprint</strong> of data used to detect if it was <strong>corrupted or altered</strong> (accidentally or maliciously) during <strong>storage or transmission</strong>.</li>
+</ul>
+<h2 id="how-it-works">How it works</h2>
+<ol>
+<li><strong>Compute</strong> checksum from original data (using an algorithm).</li>
+<li><strong>Send/store</strong> data <strong>with</strong> the checksum.</li>
+<li>Receiver <strong>recomputes</strong> checksum on received data.</li>
+<li><strong>Compare</strong>:
+<ul>
+<li>match → data likely intact</li>
+<li>mismatch → data corrupted/modified</li>
+</ul>
+</li>
+</ol>
+<h2 id="types-common">Types (common)</h2>
+<ul>
+<li><strong>Parity bit</strong>: adds 1 bit (even/odd parity); detects single-bit errors, misses some multi-bit patterns.</li>
+<li><strong>CRC (Cyclic Redundancy Check)</strong>: strong for typical transmission noise; widely used in networks/storage.</li>
+<li><strong>Cryptographic hashes</strong>: MD5, SHA-1, <strong>SHA-256</strong> etc.; stronger integrity checks (and can help detect tampering).</li>
+</ul>
+<h2 id="real-world-uses">Real-world uses</h2>
+<ul>
+<li><strong>File downloads</strong>: verify file complete + uncorrupted.</li>
+<li><strong>Backups/storage</strong>: detect bit rot/corruption.</li>
+<li><strong>Network packets</strong>: detect transmission errors.</li>
+</ul>
+<h1 id="proxy-vs-reverse-proxy">Proxy vs Reverse Proxy</h1>
+<ul>
+<li>Both are <strong>middle servers</strong> that sit between clients and servers to improve <strong>security, privacy, performance</strong>.</li>
+<li><strong>Forward proxy (proxy)</strong> acts <strong>for the client</strong>.</li>
+<li><strong>Reverse proxy</strong> acts <strong>for the server/backend</strong>.</li>
+</ul>
+<h2 id="forward-proxy-proxy">Forward Proxy (Proxy)</h2>
+<ul>
+<li>Sits between <strong>client ↔ internet</strong>.</li>
+<li>Flow: client → proxy → target server → proxy → client</li>
+<li>Target server sees <strong>proxy IP</strong>, not client IP.</li>
+</ul>
+<h3 id="benefits">Benefits</h3>
+<ul>
+<li><strong>Privacy/anonymity</strong> (hide client IP)</li>
+<li><strong>Access control</strong> (filter sites, enforce org policies, monitoring)</li>
+<li><strong>Security filtering</strong> (block malicious content)</li>
+<li><strong>Caching</strong> (faster repeat access, lower bandwidth; TTL to avoid staleness)</li>
+</ul>
+<blockquote>
+<p>VPN vs proxy: both can hide IP, but <strong>VPN encrypts all traffic</strong>; proxy typically forwards specific requests and may not encrypt.</p>
+</blockquote>
+<h3 id="common-uses">Common uses</h3>
+<ul>
+<li>Bypass geo restrictions (appear from another region)</li>
+<li>Org caching proxy for shared resources (faster + bandwidth savings)</li>
+</ul>
+<h2 id="reverse-proxy">Reverse Proxy</h2>
+<ul>
+<li>Sits in front of <strong>backend servers</strong> (gatekeeper for incoming traffic).</li>
+<li>Flow: client → reverse proxy → backend server → reverse proxy → client</li>
+<li>Client interacts only with reverse proxy; backend IPs are hidden.</li>
+</ul>
+<h3 id="benefits-1">Benefits</h3>
+<ul>
+<li><strong>Security</strong>: shields origin servers; reduces direct exposure; DDoS mitigation</li>
+<li><strong>Load balancing</strong>: distributes requests across multiple backends</li>
+<li><strong>Caching</strong>: cache static assets (images/CSS/JS) to reduce backend load</li>
+<li><strong>TLS/SSL termination</strong>: offload HTTPS handshake + encryption work</li>
+<li><strong>WAF</strong>: inspect/block malicious requests</li>
+</ul>
+<h3 id="real-world-example">Real-world example</h3>
+<ul>
+<li>Cloudflare: reverse proxy providing <strong>WAF + DDoS protection</strong> + global caching.</li>
+</ul>
+<h2 id="quick-comparison">Quick comparison</h2>
+<ul>
+<li><strong>Proxy</strong>: protects/controls <strong>clients</strong> (privacy, access restrictions).</li>
+<li><strong>Reverse proxy</strong>: protects/scales <strong>servers</strong> (load balancing, shielding, TLS offload, caching).</li>
+</ul>
+</div>
+</body>
+
+</html>

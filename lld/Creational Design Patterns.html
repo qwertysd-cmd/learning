@@ -1,0 +1,549 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Creational Design Patterns</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="singleton-pattern">Singleton Pattern</h1>
+<ul>
+<li><strong>Goal</strong>: guarantee a class has <strong>only one instance</strong> + provide a <strong>global access point</strong>.</li>
+<li>Used when multiple instances cause problems (resource waste / inconsistent state): <strong>loggers, caches, thread pools, connection pools, config</strong>.</li>
+<li>Core enforcement:
+<ul>
+<li><strong>private constructor</strong> (no external <code>new</code>)</li>
+<li><strong>static accessor</strong> (<code>getInstance()</code>)</li>
+<li><strong>single static instance</strong> field</li>
+</ul>
+</li>
+</ul>
+<h2 id="implementations-java">Implementations (Java)</h2>
+<h3 id="lazy-initialization-not-thread-safe">1) Lazy Initialization (not thread-safe)</h3>
+<ul>
+<li>Create instance only when first needed.</li>
+</ul>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">LazySingleton</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">static</span> LazySingleton instance<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token function">LazySingleton</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">static</span> LazySingleton <span class="token function">getInstance</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>instance <span class="token operator">==</span> null<span class="token punctuation">)</span> instance <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">LazySingleton</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">return</span> instance<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<ul>
+<li>Risk: multiple threads can create multiple instances.</li>
+</ul>
+<h3 id="thread-safe-synchronized-accessor">2) Thread-Safe (synchronized accessor)</h3>
+<ul>
+<li>Synchronize <code>getInstance()</code> so only one thread creates it.</li>
+</ul>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">ThreadSafeSingleton</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">static</span> ThreadSafeSingleton instance<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token function">ThreadSafeSingleton</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">static</span> <span class="token keyword">synchronized</span> ThreadSafeSingleton <span class="token function">getInstance</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>instance <span class="token operator">==</span> null<span class="token punctuation">)</span> instance <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">ThreadSafeSingleton</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">return</span> instance<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<ul>
+<li>Tradeoff: <code>synchronized</code> adds overhead on every call.</li>
+</ul>
+<h3 id="double-checked-locking-with-volatile">3) Double-Checked Locking (with <code>volatile</code>)</h3>
+<ul>
+<li>Synchronize only during first initialization.</li>
+</ul>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">DoubleCheckedSingleton</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">static</span> <span class="token keyword">volatile</span> DoubleCheckedSingleton instance<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token function">DoubleCheckedSingleton</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">static</span> DoubleCheckedSingleton <span class="token function">getInstance</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>instance <span class="token operator">==</span> null<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      <span class="token keyword">synchronized</span> <span class="token punctuation">(</span>DoubleCheckedSingleton<span class="token punctuation">.</span><span class="token keyword">class</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+        <span class="token keyword">if</span> <span class="token punctuation">(</span>instance <span class="token operator">==</span> null<span class="token punctuation">)</span> instance <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">DoubleCheckedSingleton</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+      <span class="token punctuation">}</span>
+    <span class="token punctuation">}</span>
+    <span class="token keyword">return</span> instance<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<ul>
+<li><code>volatile</code> ensures correct visibility/ordering.</li>
+</ul>
+<h3 id="eager-initialization">4) Eager Initialization</h3>
+<ul>
+<li>Create instance at class load time (thread-safe by default).</li>
+</ul>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">EagerSingleton</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">static</span> <span class="token keyword">final</span> EagerSingleton instance <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">EagerSingleton</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token function">EagerSingleton</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">static</span> EagerSingleton <span class="token function">getInstance</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> instance<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<ul>
+<li>Tradeoff: may waste resources if never used.</li>
+</ul>
+<h3 id="bill-pugh-static-inner-class">5) Bill Pugh (static inner class)</h3>
+<ul>
+<li>Lazy + thread-safe without explicit synchronization.</li>
+</ul>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">BillPughSingleton</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token function">BillPughSingleton</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">private</span> <span class="token keyword">static</span> <span class="token keyword">class</span> <span class="token class-name">Holder</span> <span class="token punctuation">{</span>
+    <span class="token keyword">private</span> <span class="token keyword">static</span> <span class="token keyword">final</span> BillPughSingleton INSTANCE <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">BillPughSingleton</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">static</span> BillPughSingleton <span class="token function">getInstance</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> Holder<span class="token punctuation">.</span>INSTANCE<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<ul>
+<li>Often the best balance: lazy, safe, performant.</li>
+</ul>
+<h3 id="static-block-initialization">6) Static Block Initialization</h3>
+<ul>
+<li>Like eager init, but allows exception handling in init.</li>
+</ul>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">StaticBlockSingleton</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">static</span> StaticBlockSingleton instance<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token function">StaticBlockSingleton</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+  <span class="token keyword">static</span> <span class="token punctuation">{</span>
+    <span class="token keyword">try</span> <span class="token punctuation">{</span> instance <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">StaticBlockSingleton</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+    <span class="token keyword">catch</span> <span class="token punctuation">(</span><span class="token class-name">Exception</span> e<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">RuntimeException</span><span class="token punctuation">(</span>e<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> <span class="token keyword">static</span> StaticBlockSingleton <span class="token function">getInstance</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> instance<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<ul>
+<li>Not lazy.</li>
+</ul>
+<h3 id="enum-singleton-most-robust-in-java">7) Enum Singleton (most robust in Java)</h3>
+<ul>
+<li>JVM guarantees single instance for enum constants (thread-safe; resists reflection/serialization issues).</li>
+</ul>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">enum</span> EnumSingleton <span class="token punctuation">{</span>
+  INSTANCE<span class="token punctuation">;</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">doSomething</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<ul>
+<li>Tradeoff: not suitable if you need class inheritance / strict lazy semantics.</li>
+</ul>
+<h2 id="real-world-examples">Real-world examples</h2>
+<ul>
+<li><strong>Logger</strong>, <strong>cache</strong>, <strong>thread pool</strong>, <strong>DB connection pool</strong>, <strong>configuration</strong>, <strong>file system wrapper</strong>, <strong>print spooler</strong>.</li>
+</ul>
+<h2 id="pros">Pros</h2>
+<ul>
+<li>Single shared instance + global access</li>
+<li>Avoids duplicate heavy resources</li>
+<li>Can support lazy initialization (depending on approach)</li>
+<li>Ensures consistent shared state/resource usage</li>
+</ul>
+<h2 id="cons">Cons</h2>
+<ul>
+<li>Often violates <strong>SRP</strong> (instance control + business behavior)</li>
+<li>Thread-safety pitfalls if implemented incorrectly</li>
+<li>Introduces <strong>global state</strong> (harder reasoning/testing)</li>
+<li>Tight coupling to singleton access</li>
+<li>Unit testing harder; <strong>dependency injection</strong> often preferred</li>
+</ul>
+<h1 id="builder-pattern">Builder Pattern</h1>
+<ul>
+<li><strong>Builder</strong>: construct complex objects <strong>step-by-step</strong>, separating <strong>construction</strong> from <strong>final representation</strong>.</li>
+<li>Best when:
+<ul>
+<li>many <strong>optional</strong> fields</li>
+<li>avoiding <strong>telescoping constructors</strong> (constructor overload explosion)</li>
+<li>need readable, safe construction and often <strong>immutable</strong> final objects</li>
+</ul>
+</li>
+</ul>
+<h2 id="problem-telescoping-constructors-httprequest">Problem: Telescoping constructors (HttpRequest)</h2>
+<ul>
+<li>HttpRequest has required + many optional parts:
+<ul>
+<li>required: <strong>URL</strong></li>
+<li>optional: method (default GET), headers, query params, body, timeout (default 30s)</li>
+</ul>
+</li>
+<li>Telescoping constructors lead to:
+<ul>
+<li>unreadable calls with many args and <code>null</code>s</li>
+<li>easy to swap same-typed params (String/Map) → bugs</li>
+<li>adding a new optional field forces new constructors → brittle</li>
+</ul>
+</li>
+</ul>
+<h2 id="builder-pattern-core-idea">Builder pattern (core idea)</h2>
+<ul>
+<li>Put construction logic into a <strong>Builder</strong>:
+<ul>
+<li>builder holds fields (defaults for optional ones)</li>
+<li>fluent setters return <code>this</code></li>
+<li><code>build()</code> creates the final object</li>
+</ul>
+</li>
+<li>Product class:
+<ul>
+<li>typically <strong>private constructor</strong></li>
+<li>copies builder state into <strong>final</strong> fields (immutability)</li>
+</ul>
+</li>
+</ul>
+<h2 id="roles-common-terminology">Roles (common terminology)</h2>
+<ul>
+<li><strong>Product</strong>: object being built (e.g., <code>HttpRequest</code>)</li>
+<li><strong>Builder</strong>: configures parts and builds product (often static nested class)</li>
+<li><strong>Director (optional)</strong>: orchestrates standard build sequences (often omitted in fluent Java)</li>
+</ul>
+<h2 id="example-httprequest-builder">Example (HttpRequest builder)</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">HttpRequest</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> String url<span class="token punctuation">;</span>                 <span class="token comment">// required</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> String method<span class="token punctuation">;</span>              <span class="token comment">// optional (default GET)</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> Map<span class="token operator">&lt;</span>String<span class="token punctuation">,</span>String<span class="token operator">&gt;</span> headers<span class="token punctuation">;</span> <span class="token comment">// optional</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> Map<span class="token operator">&lt;</span>String<span class="token punctuation">,</span>String<span class="token operator">&gt;</span> queryParams<span class="token punctuation">;</span> <span class="token comment">// optional</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> String body<span class="token punctuation">;</span>                <span class="token comment">// optional</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> <span class="token keyword">int</span> timeout<span class="token punctuation">;</span>                <span class="token comment">// optional (default 30000)</span>
+
+  <span class="token keyword">private</span> <span class="token function">HttpRequest</span><span class="token punctuation">(</span>Builder b<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>url <span class="token operator">=</span> b<span class="token punctuation">.</span>url<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>method <span class="token operator">=</span> b<span class="token punctuation">.</span>method<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>headers <span class="token operator">=</span> b<span class="token punctuation">.</span>headers<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>queryParams <span class="token operator">=</span> b<span class="token punctuation">.</span>queryParams<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>body <span class="token operator">=</span> b<span class="token punctuation">.</span>body<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>timeout <span class="token operator">=</span> b<span class="token punctuation">.</span>timeout<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">static</span> <span class="token keyword">class</span> <span class="token class-name">Builder</span> <span class="token punctuation">{</span>
+    <span class="token keyword">private</span> <span class="token keyword">final</span> String url<span class="token punctuation">;</span>
+    <span class="token keyword">private</span> String method <span class="token operator">=</span> <span class="token string">"GET"</span><span class="token punctuation">;</span>
+    <span class="token keyword">private</span> Map<span class="token operator">&lt;</span>String<span class="token punctuation">,</span>String<span class="token operator">&gt;</span> headers <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">HashMap</span><span class="token operator">&lt;</span><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">private</span> Map<span class="token operator">&lt;</span>String<span class="token punctuation">,</span>String<span class="token operator">&gt;</span> queryParams <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">HashMap</span><span class="token operator">&lt;</span><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">private</span> String body<span class="token punctuation">;</span>
+    <span class="token keyword">private</span> <span class="token keyword">int</span> timeout <span class="token operator">=</span> <span class="token number">30000</span><span class="token punctuation">;</span>
+
+    <span class="token function">Builder</span><span class="token punctuation">(</span>String url<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>url <span class="token operator">=</span> url<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+    Builder <span class="token function">method</span><span class="token punctuation">(</span>String m<span class="token punctuation">)</span><span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>method <span class="token operator">=</span> m<span class="token punctuation">;</span> <span class="token keyword">return</span> <span class="token keyword">this</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+    Builder <span class="token function">addHeader</span><span class="token punctuation">(</span>String k<span class="token punctuation">,</span>String v<span class="token punctuation">)</span><span class="token punctuation">{</span> headers<span class="token punctuation">.</span><span class="token function">put</span><span class="token punctuation">(</span>k<span class="token punctuation">,</span>v<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token keyword">return</span> <span class="token keyword">this</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+    Builder <span class="token function">addQueryParam</span><span class="token punctuation">(</span>String k<span class="token punctuation">,</span>String v<span class="token punctuation">)</span><span class="token punctuation">{</span> queryParams<span class="token punctuation">.</span><span class="token function">put</span><span class="token punctuation">(</span>k<span class="token punctuation">,</span>v<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token keyword">return</span> <span class="token keyword">this</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+    Builder <span class="token function">body</span><span class="token punctuation">(</span>String b<span class="token punctuation">)</span><span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>body <span class="token operator">=</span> b<span class="token punctuation">;</span> <span class="token keyword">return</span> <span class="token keyword">this</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+    Builder <span class="token function">timeout</span><span class="token punctuation">(</span><span class="token keyword">int</span> t<span class="token punctuation">)</span><span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>timeout <span class="token operator">=</span> t<span class="token punctuation">;</span> <span class="token keyword">return</span> <span class="token keyword">this</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+    HttpRequest <span class="token function">build</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">{</span> <span class="token keyword">return</span> <span class="token keyword">new</span> <span class="token class-name">HttpRequest</span><span class="token punctuation">(</span><span class="token keyword">this</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h2 id="client-usage-readable-no-nulls">Client usage (readable, no <code>null</code>s)</h2>
+<pre class=" language-java"><code class="prism  language-java">HttpRequest req <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">HttpRequest<span class="token punctuation">.</span>Builder</span><span class="token punctuation">(</span><span class="token string">"https://api.example.com/submit"</span><span class="token punctuation">)</span>
+  <span class="token punctuation">.</span><span class="token function">method</span><span class="token punctuation">(</span><span class="token string">"POST"</span><span class="token punctuation">)</span>
+  <span class="token punctuation">.</span><span class="token function">addHeader</span><span class="token punctuation">(</span><span class="token string">"X-API-Key"</span><span class="token punctuation">,</span> <span class="token string">"secret"</span><span class="token punctuation">)</span>
+  <span class="token punctuation">.</span><span class="token function">addQueryParam</span><span class="token punctuation">(</span><span class="token string">"env"</span><span class="token punctuation">,</span> <span class="token string">"prod"</span><span class="token punctuation">)</span>
+  <span class="token punctuation">.</span><span class="token function">body</span><span class="token punctuation">(</span><span class="token string">"{\"key\":\"value\"}"</span><span class="token punctuation">)</span>
+  <span class="token punctuation">.</span><span class="token function">timeout</span><span class="token punctuation">(</span><span class="token number">15000</span><span class="token punctuation">)</span>
+  <span class="token punctuation">.</span><span class="token function">build</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<h2 id="what-you-gain">What you gain</h2>
+<ul>
+<li>Clear optional parameters (named methods, not positional args)</li>
+<li>Avoids constructor overload explosion + <code>null</code> passing</li>
+<li>Easier to extend (add one builder method)</li>
+<li>Encourages <strong>immutable</strong>, fully-initialized objects</li>
+</ul>
+<h1 id="factory-method-pattern">Factory Method Pattern</h1>
+<ul>
+<li><strong>Factory Method</strong>: define a <em>creation method</em> in a base type, but let <strong>subclasses decide</strong> which concrete product to create.</li>
+<li>Use when:
+<ul>
+<li>exact type needed is decided <strong>at runtime</strong></li>
+<li>creation logic is repetitive/complex and should be encapsulated</li>
+<li>you want <strong>OCP</strong>: add new types without modifying core creation/usage logic</li>
+</ul>
+</li>
+</ul>
+<h2 id="the-problem-growing-ifswitch">1) The problem (growing if/switch)</h2>
+<ul>
+<li>Notification system starts with Email, then SMS, Push, Slack, WhatsApp…</li>
+<li>A service with <code>if (type==...) new XNotification()</code> becomes:
+<ul>
+<li>hard to maintain/test</li>
+<li>tightly coupled to concrete classes</li>
+<li>modified every time a new type is added (OCP violation)</li>
+</ul>
+</li>
+</ul>
+<h2 id="simple-factory-improvement-but-still-limited">2) Simple Factory (improvement, but still limited)</h2>
+<ul>
+<li>Centralizes creation in one place (<code>switch type -&gt; new ...</code>).</li>
+<li>Service becomes cleaner, but the factory becomes the new hotspot:
+<ul>
+<li>every new type still requires modifying the same factory switch.</li>
+</ul>
+</li>
+</ul>
+<h2 id="factory-method-core-idea">3) Factory Method (core idea)</h2>
+<ul>
+<li>Move “what to create” into <strong>specialized creator subclasses</strong>.</li>
+<li>Structure:
+<ul>
+<li><strong>Product</strong> interface (e.g., <code>Notification</code>)</li>
+<li><strong>ConcreteProducts</strong> (<code>EmailNotification</code>, <code>SMSNotification</code>, …)</li>
+<li><strong>Creator</strong> defines <code>create()</code> (factory method) and often shared workflow</li>
+<li><strong>ConcreteCreators</strong> override <code>create()</code> to return specific products</li>
+</ul>
+</li>
+</ul>
+<h2 id="example-notification">4) Example (Notification)</h2>
+<h3 id="product">Product</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">Notification</span> <span class="token punctuation">{</span> <span class="token keyword">void</span> <span class="token function">send</span><span class="token punctuation">(</span>String message<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+</code></pre>
+<h3 id="concrete-products">Concrete products</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">EmailNotification</span> <span class="token keyword">implements</span> <span class="token class-name">Notification</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">send</span><span class="token punctuation">(</span>String message<span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Email: "</span> <span class="token operator">+</span> message<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">class</span> <span class="token class-name">SMSNotification</span> <span class="token keyword">implements</span> <span class="token class-name">Notification</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">send</span><span class="token punctuation">(</span>String message<span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"SMS: "</span> <span class="token operator">+</span> message<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="creator-defines-flow-defers-type">Creator (defines flow; defers type)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">abstract</span> <span class="token keyword">class</span> <span class="token class-name">NotificationCreator</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">abstract</span> Notification <span class="token function">createNotification</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>   <span class="token comment">// factory method</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">send</span><span class="token punctuation">(</span>String message<span class="token punctuation">)</span> <span class="token punctuation">{</span>                   <span class="token comment">// shared logic</span>
+    Notification n <span class="token operator">=</span> <span class="token function">createNotification</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    n<span class="token punctuation">.</span><span class="token function">send</span><span class="token punctuation">(</span>message<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="concrete-creators-decide-the-concrete-type">Concrete creators (decide the concrete type)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">EmailNotificationCreator</span> <span class="token keyword">extends</span> <span class="token class-name">NotificationCreator</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> Notification <span class="token function">createNotification</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> <span class="token keyword">new</span> <span class="token class-name">EmailNotification</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">class</span> <span class="token class-name">SMSNotificationCreator</span> <span class="token keyword">extends</span> <span class="token class-name">NotificationCreator</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> Notification <span class="token function">createNotification</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> <span class="token keyword">new</span> <span class="token class-name">SMSNotification</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="client-usage">Client usage</h3>
+<pre class=" language-java"><code class="prism  language-java">NotificationCreator creator <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">EmailNotificationCreator</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+creator<span class="token punctuation">.</span><span class="token function">send</span><span class="token punctuation">(</span><span class="token string">"Welcome!"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+creator <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">SMSNotificationCreator</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+creator<span class="token punctuation">.</span><span class="token function">send</span><span class="token punctuation">(</span><span class="token string">"OTP: 123456"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<h2 id="adding-a-new-type-ocp-win">Adding a new type (OCP win)</h2>
+<ul>
+<li>Add <code>SlackNotification</code> + <code>SlackNotificationCreator</code> class.</li>
+<li>No need to modify existing creators or shared sending workflow.</li>
+</ul>
+<h2 id="important-nuance-common-confusion">Important nuance (common confusion)</h2>
+<ul>
+<li>You still need <em>some place</em> to choose which creator to use (based on config/type/user preference).</li>
+<li>Factory Method removes the <strong>central “new X” explosion inside core workflow</strong>, and makes adding new types primarily <strong>additive</strong> (new classes), not “edit the big switch everywhere”.</li>
+</ul>
+<h1 id="abstract-factory-pattern">Abstract Factory Pattern</h1>
+<ul>
+<li><strong>Abstract Factory</strong>: create <strong>families of related/dependent objects</strong> via a common interface, without referencing concrete classes.</li>
+<li>Key goal: ensure objects that must be used together come from the <strong>same family</strong> (Windows UI set, macOS UI set; Email notification + Email template, etc.).</li>
+</ul>
+<h2 id="when-to-use">When to use</h2>
+<ul>
+<li>Multiple <strong>variants/configurations</strong> (OS/theme/environment).</li>
+<li>Need to enforce <strong>consistency</strong> across related objects.</li>
+<li>Want to avoid scattered <code>if/switch</code> creation logic and follow <strong>OCP</strong>.</li>
+</ul>
+<hr>
+<h2 id="the-problem-platform-specific-ui-via-conditionals">1) The problem (platform-specific UI via conditionals)</h2>
+<ul>
+<li>App needs native-looking components: Button, Checkbox, TextField, Menu…</li>
+<li>Naive approach: <code>if Windows -&gt; new WindowsButton + WindowsCheckbox</code>, else <code>new Mac...</code></li>
+<li>Breakdowns:
+<ul>
+<li>tight coupling to concrete classes</li>
+<li>duplicated branching everywhere</li>
+<li>adding a new platform/component forces edits across codebase</li>
+<li>violates OCP</li>
+</ul>
+</li>
+</ul>
+<h2 id="what-abstract-factory-does">2) What Abstract Factory does</h2>
+<ul>
+<li>Introduces:
+<ul>
+<li><strong>Abstract products</strong> (e.g., <code>Button</code>, <code>Checkbox</code>)</li>
+<li><strong>Abstract factory</strong> that creates the whole family (e.g., <code>createButton()</code>, <code>createCheckbox()</code>)</li>
+<li><strong>Concrete factories</strong> per family (WindowsFactory, MacOSFactory)</li>
+</ul>
+</li>
+<li>Client uses only interfaces; switching platform = switching factory.</li>
+</ul>
+<h2 id="implementation-gui-example">3) Implementation (GUI example)</h2>
+<h3 id="abstract-products">Abstract products</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">Button</span> <span class="token punctuation">{</span> <span class="token keyword">void</span> <span class="token function">paint</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token keyword">void</span> <span class="token function">onClick</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token keyword">interface</span> <span class="token class-name">Checkbox</span> <span class="token punctuation">{</span> <span class="token keyword">void</span> <span class="token function">paint</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token keyword">void</span> <span class="token function">onSelect</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+</code></pre>
+<h3 id="concrete-products-1">Concrete products</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">WindowsButton</span> <span class="token keyword">implements</span> <span class="token class-name">Button</span> <span class="token punctuation">{</span> <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">paint</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">{</span><span class="token punctuation">}</span> <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">onClick</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">{</span><span class="token punctuation">}</span> <span class="token punctuation">}</span>
+<span class="token keyword">class</span> <span class="token class-name">WindowsCheckbox</span> <span class="token keyword">implements</span> <span class="token class-name">Checkbox</span> <span class="token punctuation">{</span> <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">paint</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">{</span><span class="token punctuation">}</span> <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">onSelect</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">{</span><span class="token punctuation">}</span> <span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">MacOSButton</span> <span class="token keyword">implements</span> <span class="token class-name">Button</span> <span class="token punctuation">{</span> <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">paint</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">{</span><span class="token punctuation">}</span> <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">onClick</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">{</span><span class="token punctuation">}</span> <span class="token punctuation">}</span>
+<span class="token keyword">class</span> <span class="token class-name">MacOSCheckbox</span> <span class="token keyword">implements</span> <span class="token class-name">Checkbox</span> <span class="token punctuation">{</span> <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">paint</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">{</span><span class="token punctuation">}</span> <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">onSelect</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">{</span><span class="token punctuation">}</span> <span class="token punctuation">}</span>
+</code></pre>
+<h3 id="abstract-factory">Abstract factory</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">GUIFactory</span> <span class="token punctuation">{</span>
+  Button <span class="token function">createButton</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  Checkbox <span class="token function">createCheckbox</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="concrete-factories-produce-a-consistent-family">Concrete factories (produce a consistent family)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">WindowsFactory</span> <span class="token keyword">implements</span> <span class="token class-name">GUIFactory</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> Button <span class="token function">createButton</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> <span class="token keyword">new</span> <span class="token class-name">WindowsButton</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> Checkbox <span class="token function">createCheckbox</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> <span class="token keyword">new</span> <span class="token class-name">WindowsCheckbox</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">MacOSFactory</span> <span class="token keyword">implements</span> <span class="token class-name">GUIFactory</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> Button <span class="token function">createButton</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> <span class="token keyword">new</span> <span class="token class-name">MacOSButton</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">public</span> Checkbox <span class="token function">createCheckbox</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> <span class="token keyword">new</span> <span class="token class-name">MacOSCheckbox</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="client-depends-only-on-abstractions">Client (depends only on abstractions)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">Application</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> Button button<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> Checkbox checkbox<span class="token punctuation">;</span>
+
+  <span class="token function">Application</span><span class="token punctuation">(</span>GUIFactory factory<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>button <span class="token operator">=</span> factory<span class="token punctuation">.</span><span class="token function">createButton</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>checkbox <span class="token operator">=</span> factory<span class="token punctuation">.</span><span class="token function">createCheckbox</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">void</span> <span class="token function">renderUI</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> button<span class="token punctuation">.</span><span class="token function">paint</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> checkbox<span class="token punctuation">.</span><span class="token function">paint</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="factory-selection-single-decision-point">Factory selection (single decision point)</h3>
+<pre class=" language-java"><code class="prism  language-java">GUIFactory factory <span class="token operator">=</span> os<span class="token punctuation">.</span><span class="token function">contains</span><span class="token punctuation">(</span><span class="token string">"Windows"</span><span class="token punctuation">)</span> <span class="token operator">?</span> <span class="token keyword">new</span> <span class="token class-name">WindowsFactory</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">:</span> <span class="token keyword">new</span> <span class="token class-name">MacOSFactory</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token keyword">new</span> <span class="token class-name">Application</span><span class="token punctuation">(</span>factory<span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">renderUI</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<hr>
+<h2 id="what-you-gain-1">What you gain</h2>
+<ul>
+<li><strong>Platform independence</strong>: no platform classes in app logic</li>
+<li><strong>Consistency</strong>: Button + Checkbox always match the chosen family</li>
+<li><strong>OCP</strong>: add Linux by adding <code>LinuxButton/LinuxCheckbox/LinuxFactory</code></li>
+<li><strong>Testability</strong>: swap factories (mock/alt theme) without changing client code</li>
+</ul>
+<h2 id="key-nuance-common-confusion">Key nuance (common confusion)</h2>
+<ul>
+<li>You still need a <strong>selection point</strong> to choose which factory to use (config/OS/tenant).</li>
+<li>The win is that after selection, the rest of the codebase stays <strong>free of conditionals</strong><br>
+and always uses a consistent object family.</li>
+</ul>
+<pre class=" language-markdown"><code class="prism  language-markdown">you can literally put markdown in markdown
+<span class="token title important"><span class="token punctuation">#</span> some formatting is applied, but not the way you expect</span>
+'''java
+this does not work
+'''
+</code></pre>
+<h1 id="prototype-pattern">Prototype Pattern</h1>
+<ul>
+<li><strong>Prototype</strong>: create new objects by <strong>cloning an existing object</strong> (a prototype) instead of constructing from scratch.</li>
+<li>Useful when:
+<ul>
+<li>creating objects is <strong>expensive</strong> (time/resources)</li>
+<li>initialization is complex and you want a <strong>pre-configured template</strong></li>
+<li>you need many similar objects with small variations</li>
+</ul>
+</li>
+</ul>
+<h2 id="why-cloning-is-tricky-why-prototype-helps">Why cloning is tricky (why Prototype helps)</h2>
+<ul>
+<li><strong>Encapsulation</strong>: fields are often private, so external “copy every field” breaks design or isn’t possible.</li>
+<li><strong>Class-level dependency</strong>: external cloning code needs to know the concrete class to <code>new</code> it → tight coupling / OCP issues.</li>
+<li><strong>Interface-only contexts</strong>: you often only have an interface reference:
+<ul>
+<li><code>Shape s; Shape copy = ???;</code><br>
+Prototype fixes this by letting the object <strong>clone itself</strong> via a common method.</li>
+</ul>
+</li>
+</ul>
+<h2 id="core-idea">Core idea</h2>
+<ul>
+<li>Define a <strong>prototype interface</strong> with <code>clone()</code>/<code>copy()</code>.</li>
+<li>Each concrete object implements how to clone itself.</li>
+<li>Optionally keep a <strong>prototype registry</strong> (map of named prototypes) for easy lookup.</li>
+</ul>
+<h2 id="example-game-enemies-many-similar-spawns">Example: game enemies (many similar spawns)</h2>
+<ul>
+<li>Instead of repeatedly doing:
+<ul>
+<li><code>new Enemy("Flying", 100, 12.0, false, "Laser")</code></li>
+</ul>
+</li>
+<li>Register one configured prototype and clone it whenever you need a new instance.</li>
+</ul>
+<h2 id="implementation-java-style">Implementation (Java-style)</h2>
+<h3 id="prototype-interface">1) Prototype interface</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">EnemyPrototype</span> <span class="token punctuation">{</span>
+  EnemyPrototype <span class="token function">clone</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="concrete-prototype-clones-itself">2) Concrete prototype (clones itself)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">Enemy</span> <span class="token keyword">implements</span> <span class="token class-name">EnemyPrototype</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> String type<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">int</span> health<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">double</span> speed<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">boolean</span> armored<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> String weapon<span class="token punctuation">;</span>
+
+  <span class="token function">Enemy</span><span class="token punctuation">(</span>String type<span class="token punctuation">,</span> <span class="token keyword">int</span> health<span class="token punctuation">,</span> <span class="token keyword">double</span> speed<span class="token punctuation">,</span> <span class="token keyword">boolean</span> armored<span class="token punctuation">,</span> String weapon<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>type <span class="token operator">=</span> type<span class="token punctuation">;</span> <span class="token keyword">this</span><span class="token punctuation">.</span>health <span class="token operator">=</span> health<span class="token punctuation">;</span> <span class="token keyword">this</span><span class="token punctuation">.</span>speed <span class="token operator">=</span> speed<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>armored <span class="token operator">=</span> armored<span class="token punctuation">;</span> <span class="token keyword">this</span><span class="token punctuation">.</span>weapon <span class="token operator">=</span> weapon<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token annotation punctuation">@Override</span>
+  <span class="token keyword">public</span> Enemy <span class="token function">clone</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">return</span> <span class="token keyword">new</span> <span class="token class-name">Enemy</span><span class="token punctuation">(</span>type<span class="token punctuation">,</span> health<span class="token punctuation">,</span> speed<span class="token punctuation">,</span> armored<span class="token punctuation">,</span> weapon<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// copy constructor style</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">setHealth</span><span class="token punctuation">(</span><span class="token keyword">int</span> health<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>health <span class="token operator">=</span> health<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="optional-prototype-registry">3) (Optional) Prototype registry</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">EnemyRegistry</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> Map<span class="token operator">&lt;</span>String<span class="token punctuation">,</span> Enemy<span class="token operator">&gt;</span> prototypes <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">HashMap</span><span class="token operator">&lt;</span><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">register</span><span class="token punctuation">(</span>String key<span class="token punctuation">,</span> Enemy prototype<span class="token punctuation">)</span> <span class="token punctuation">{</span> prototypes<span class="token punctuation">.</span><span class="token function">put</span><span class="token punctuation">(</span>key<span class="token punctuation">,</span> prototype<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+  <span class="token keyword">public</span> Enemy <span class="token function">get</span><span class="token punctuation">(</span>String key<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    Enemy p <span class="token operator">=</span> prototypes<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span>key<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>p <span class="token operator">==</span> null<span class="token punctuation">)</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">IllegalArgumentException</span><span class="token punctuation">(</span><span class="token string">"No prototype: "</span> <span class="token operator">+</span> key<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token keyword">return</span> p<span class="token punctuation">.</span><span class="token function">clone</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="usage">4) Usage</h3>
+<pre class=" language-java"><code class="prism  language-java">EnemyRegistry r <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">EnemyRegistry</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+r<span class="token punctuation">.</span><span class="token function">register</span><span class="token punctuation">(</span><span class="token string">"flying"</span><span class="token punctuation">,</span> <span class="token keyword">new</span> <span class="token class-name">Enemy</span><span class="token punctuation">(</span><span class="token string">"FlyingEnemy"</span><span class="token punctuation">,</span> <span class="token number">100</span><span class="token punctuation">,</span> <span class="token number">12.0</span><span class="token punctuation">,</span> <span class="token boolean">false</span><span class="token punctuation">,</span> <span class="token string">"Laser"</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+
+Enemy e1 <span class="token operator">=</span> r<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token string">"flying"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+Enemy e2 <span class="token operator">=</span> r<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token string">"flying"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+e2<span class="token punctuation">.</span><span class="token function">setHealth</span><span class="token punctuation">(</span><span class="token number">80</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// small variation after cloning</span>
+</code></pre>
+<h2 id="shallow-vs-deep-copy-important">Shallow vs deep copy (important)</h2>
+<ul>
+<li>The simple clone above is a <strong>shallow copy</strong> (fine for primitives/immutable like <code>String</code>).</li>
+<li>If the object contains <strong>mutable references</strong> (lists, maps, other objects), you may need a <strong>deep copy</strong> to avoid shared state between clones.</li>
+<li>In Java, <code>Object.clone()</code> is often avoided; <strong>copy constructors / explicit clone logic</strong> are clearer and safer.</li>
+</ul>
+<h2 id="what-you-gain-2">What you gain</h2>
+<ul>
+<li>Faster object creation (reuse prebuilt config)</li>
+<li>Centralized defaults (change prototype once)</li>
+<li>Works well with polymorphism (clone via interface)</li>
+<li>Less boilerplate and fewer bugs from repeated setup</li>
+</ul>
+</div>
+</body>
+
+</html>

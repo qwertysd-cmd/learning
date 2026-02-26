@@ -1,0 +1,220 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Design Principles</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="dry-don’t-repeat-yourself">DRY (Don’t Repeat Yourself)</h1>
+<ul>
+<li><strong>DRY</strong>: <em>one source of truth</em> — each piece of knowledge/logic should have a <strong>single, unambiguous, authoritative</strong> representation in the system.</li>
+<li>Applies beyond code: <strong>business rules</strong>, <strong>configuration</strong>, <strong>data models</strong>, <strong>documentation</strong>, <strong>tests</strong>.</li>
+</ul>
+<h2 id="why-duplication-hurts">Why duplication hurts</h2>
+<ul>
+<li><strong>Maintenance cost</strong>: rule changes require updating <strong>every copy</strong> → easy to miss → <strong>inconsistent behavior</strong>.</li>
+<li><strong>Bug risk</strong>: duplicated logic drifts (typos/mismatches).</li>
+<li><strong>Testing overhead</strong>: repeated logic often means repeated tests.</li>
+</ul>
+<h2 id="how-to-apply-dry">How to apply DRY</h2>
+<ul>
+<li><strong>Extract</strong> shared logic into one place (utility/service/module) and reuse it everywhere.</li>
+</ul>
+<h2 id="when-repetition-can-be-ok">When repetition can be OK</h2>
+<ul>
+<li>Avoid <strong>premature abstraction</strong> (wrong abstraction &gt; duplication).</li>
+<li>Some duplication in <strong>tests</strong> for readability.</li>
+<li>Trivial code unlikely to change.</li>
+</ul>
+<h2 id="example-bad-vs-good">Example (Bad vs Good)</h2>
+<h3 id="bad-duplication-across-modules">Bad (duplication across modules)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">AuthService</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">register</span><span class="token punctuation">(</span>User user<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>user<span class="token punctuation">.</span><span class="token function">getEmail</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">==</span> null <span class="token operator">||</span> <span class="token operator">!</span>user<span class="token punctuation">.</span><span class="token function">getEmail</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">contains</span><span class="token punctuation">(</span><span class="token string">"@"</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">IllegalArgumentException</span><span class="token punctuation">(</span><span class="token string">"Invalid email"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">NewsletterService</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">send</span><span class="token punctuation">(</span>User user<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>user<span class="token punctuation">.</span><span class="token function">getEmail</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token operator">==</span> null <span class="token operator">||</span> <span class="token operator">!</span>user<span class="token punctuation">.</span><span class="token function">getEmail</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">contains</span><span class="token punctuation">(</span><span class="token string">"@"</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      <span class="token keyword">return</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="good-single-source-of-truth">Good (single source of truth)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">EmailValidator</span> <span class="token punctuation">{</span>
+  <span class="token keyword">static</span> <span class="token keyword">boolean</span> <span class="token function">isValid</span><span class="token punctuation">(</span>String email<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">return</span> email <span class="token operator">!=</span> null <span class="token operator">&amp;&amp;</span> email<span class="token punctuation">.</span><span class="token function">contains</span><span class="token punctuation">(</span><span class="token string">"@"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">AuthService</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">register</span><span class="token punctuation">(</span>User user<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span><span class="token operator">!</span>EmailValidator<span class="token punctuation">.</span><span class="token function">isValid</span><span class="token punctuation">(</span>user<span class="token punctuation">.</span><span class="token function">getEmail</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">IllegalArgumentException</span><span class="token punctuation">(</span><span class="token string">"Invalid email"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h1 id="kiss-keep-it-simple-stupid">KISS (Keep It Simple, Stupid)</h1>
+<ul>
+<li><strong>KISS</strong>: systems work best when kept <strong>as simple as possible, but sufficient</strong>.</li>
+<li>Aim for code that’s <strong>easy to read, understand, change</strong> → usually <strong>fewer bugs</strong>.</li>
+</ul>
+<h2 id="core-idea">Core idea</h2>
+<ul>
+<li>Prefer <strong>clarity over cleverness</strong>.</li>
+<li>Avoid “future-proof” abstractions unless there’s a real need.</li>
+</ul>
+<h2 id="why-extra-complexity-is-dangerous">Why extra complexity is dangerous</h2>
+<ul>
+<li>Harder to read/maintain</li>
+<li>More bug-hiding places (layers, indirection, tricks)</li>
+<li>Slower onboarding</li>
+<li>Harder debugging/tracing</li>
+</ul>
+<h2 id="common-signs-you’re-violating-kiss">Common signs you’re violating KISS</h2>
+<ul>
+<li>Added interfaces/abstractions <strong>before</strong> multiple implementations exist</li>
+<li>Extra layers “just in case”</li>
+<li>Over-parameterized methods / deeply nested conditionals</li>
+<li>Reflection where a normal call works</li>
+<li>Recursion when a loop is simpler</li>
+</ul>
+<h2 id="how-to-apply">How to apply</h2>
+<ul>
+<li>Write for <strong>humans</strong> first (readability).</li>
+<li>Let abstractions <strong>emerge from need</strong> (repetition/variation).</li>
+<li>Prefer <strong>composition</strong> over deep inheritance.</li>
+<li>Keep functions <strong>small</strong> (if hard to name, it’s doing too much).</li>
+<li>Use <strong>familiar constructs</strong> (standard collections, loops, etc.).</li>
+</ul>
+<h2 id="when-not-to-simplify">When <em>not</em> to simplify</h2>
+<ul>
+<li>Don’t oversimplify when performance/scalability/security demands structure.</li>
+<li>Don’t duplicate logic just to look simple—use abstraction when it prevents repetition.</li>
+<li>Use the simplest approach that fits your team/context.</li>
+</ul>
+<h2 id="example-overengineered-vs-simple">Example (overengineered vs simple)</h2>
+<h3 id="bad-overengineered-for-4-operations">Bad (overengineered for 4 operations)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">Operation</span> <span class="token punctuation">{</span> <span class="token keyword">double</span> <span class="token function">calculate</span><span class="token punctuation">(</span><span class="token keyword">double</span> a<span class="token punctuation">,</span> <span class="token keyword">double</span> b<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token keyword">class</span> <span class="token class-name">Addition</span> <span class="token keyword">implements</span> <span class="token class-name">Operation</span> <span class="token punctuation">{</span> <span class="token keyword">public</span> <span class="token keyword">double</span> <span class="token function">calculate</span><span class="token punctuation">(</span><span class="token keyword">double</span> a<span class="token punctuation">,</span> <span class="token keyword">double</span> b<span class="token punctuation">)</span><span class="token punctuation">{</span> <span class="token keyword">return</span> a<span class="token operator">+</span>b<span class="token punctuation">;</span> <span class="token punctuation">}</span> <span class="token punctuation">}</span>
+<span class="token comment">// Subtraction, Multiplication, Division...</span>
+
+<span class="token keyword">class</span> <span class="token class-name">Calculator</span> <span class="token punctuation">{</span>
+  <span class="token keyword">double</span> <span class="token function">execute</span><span class="token punctuation">(</span>Operation op<span class="token punctuation">,</span> <span class="token keyword">double</span> a<span class="token punctuation">,</span> <span class="token keyword">double</span> b<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> op<span class="token punctuation">.</span><span class="token function">calculate</span><span class="token punctuation">(</span>a<span class="token punctuation">,</span> b<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="good-simplest-sufficient">Good (simplest sufficient)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">Calculator</span> <span class="token punctuation">{</span>
+  <span class="token keyword">double</span> <span class="token function">calculate</span><span class="token punctuation">(</span>String op<span class="token punctuation">,</span> <span class="token keyword">double</span> a<span class="token punctuation">,</span> <span class="token keyword">double</span> b<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">switch</span> <span class="token punctuation">(</span>op<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+      <span class="token keyword">case</span> <span class="token string">"+"</span><span class="token operator">:</span> <span class="token keyword">return</span> a <span class="token operator">+</span> b<span class="token punctuation">;</span>
+      <span class="token keyword">case</span> <span class="token string">"-"</span><span class="token operator">:</span> <span class="token keyword">return</span> a <span class="token operator">-</span> b<span class="token punctuation">;</span>
+      <span class="token keyword">case</span> <span class="token string">"*"</span><span class="token operator">:</span> <span class="token keyword">return</span> a <span class="token operator">*</span> b<span class="token punctuation">;</span>
+      <span class="token keyword">case</span> <span class="token string">"/"</span><span class="token operator">:</span>
+        <span class="token keyword">if</span> <span class="token punctuation">(</span>b <span class="token operator">==</span> <span class="token number">0</span><span class="token punctuation">)</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">IllegalArgumentException</span><span class="token punctuation">(</span><span class="token string">"Division by zero"</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+        <span class="token keyword">return</span> a <span class="token operator">/</span> b<span class="token punctuation">;</span>
+      <span class="token keyword">default</span><span class="token operator">:</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">UnsupportedOperationException</span><span class="token punctuation">(</span><span class="token string">"Unknown op: "</span> <span class="token operator">+</span> op<span class="token punctuation">)</span><span class="token punctuation">;</span>
+    <span class="token punctuation">}</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h1 id="yagni-you-aren’t-gonna-need-it">YAGNI (You Aren’t Gonna Need It)</h1>
+<ul>
+<li><strong>YAGNI</strong>: implement things <strong>only when you actually need them</strong>, not when you <em>think</em> you might need them later.</li>
+<li>Build the <strong>simplest sufficient</strong> solution for today; <strong>refactor/extend later</strong> when requirements are real.</li>
+</ul>
+<h2 id="why-violating-yagni-hurts">Why violating YAGNI hurts</h2>
+<ul>
+<li>Wasted effort on unused features</li>
+<li>Extra complexity (more abstractions/moving parts)</li>
+<li>Delayed delivery</li>
+<li>Higher maintenance/testing cost (even unused code costs)</li>
+</ul>
+<h2 id="when-to-bend-the-rule">When to bend the rule</h2>
+<ul>
+<li>Security/compliance constraints upfront</li>
+<li>Known hard constraints (e.g., HA requirements from day one)</li>
+<li>Libraries/frameworks where flexibility is the product</li>
+</ul>
+<h2 id="example">Example</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token comment">// Requirement TODAY: upload profile picture -&gt; resize -&gt; store.</span>
+<span class="token comment">// DON'T (yet): build a pluggable media framework for "maybe later" needs</span>
+<span class="token comment">// (video uploads, cloud storage swap, 3D avatars, multiple pipelines).</span>
+<span class="token keyword">class</span> <span class="token class-name">ImageUploader</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> ImageResizer resizer<span class="token punctuation">;</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> LocalStorage storage<span class="token punctuation">;</span>
+
+  <span class="token function">ImageUploader</span><span class="token punctuation">(</span>ImageResizer resizer<span class="token punctuation">,</span> LocalStorage storage<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>resizer <span class="token operator">=</span> resizer<span class="token punctuation">;</span>
+    <span class="token keyword">this</span><span class="token punctuation">.</span>storage <span class="token operator">=</span> storage<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">void</span> <span class="token function">uploadImage</span><span class="token punctuation">(</span>File imageFile<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    File resized <span class="token operator">=</span> resizer<span class="token punctuation">.</span><span class="token function">resize</span><span class="token punctuation">(</span>imageFile<span class="token punctuation">,</span> <span class="token number">300</span><span class="token punctuation">,</span> <span class="token number">300</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    storage<span class="token punctuation">.</span><span class="token function">save</span><span class="token punctuation">(</span>resized<span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h1 id="law-of-demeter-lod--principle-of-least-knowledge">Law of Demeter (LoD) / Principle of Least Knowledge</h1>
+<ul>
+<li><strong>LoD</strong>: “only talk to your immediate friends.”</li>
+<li>Avoid <strong>deep dot-chaining</strong> (“train wrecks”): don’t reach through objects to access other objects’ internals.</li>
+<li>Prefer <strong>tell, don’t ask</strong>: ask an object to do the work it has the data for.</li>
+</ul>
+<h2 id="what-lod-allows-you-to-call">What LoD allows you to call</h2>
+<ul>
+<li>Methods on: <strong>itself</strong>, its <strong>fields</strong>, its <strong>method parameters</strong>, and <strong>objects it creates</strong>.</li>
+</ul>
+<h2 id="why-train-wreck-chaining-is-bad">Why train-wreck chaining is bad</h2>
+<ul>
+<li><strong>High coupling</strong> to internal structure (changes ripple outward)</li>
+<li><strong>Encapsulation leak</strong> (callers learn too much about internals)</li>
+<li><strong>Hard refactors</strong> (internal representation changes break many callers)</li>
+<li><strong>Hard tests</strong> (mocking chains becomes painful)</li>
+</ul>
+<h2 id="example-1">Example</h2>
+<h3 id="bad-train-wreck">Bad (train wreck)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token comment">// fragile: caller depends on Customer -&gt; Cart -&gt; Items -&gt; CartItem -&gt; Product -&gt; Price structure</span>
+Money price <span class="token operator">=</span> customer<span class="token punctuation">.</span><span class="token function">getShoppingCart</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">getItems</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">getProduct</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">getPrice</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<h3 id="good-delegate-to-where-the-knowledge-is">Good (delegate to where the knowledge is)</h3>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">ShoppingCart</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> List<span class="token operator">&lt;</span>CartItem<span class="token operator">&gt;</span> items<span class="token punctuation">;</span>
+
+  Money <span class="token function">getFirstItemPrice</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>items<span class="token punctuation">.</span><span class="token function">isEmpty</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span> <span class="token keyword">return</span> Money<span class="token punctuation">.</span>ZERO<span class="token punctuation">;</span>
+    <span class="token keyword">return</span> items<span class="token punctuation">.</span><span class="token function">get</span><span class="token punctuation">(</span><span class="token number">0</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">getProduct</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">.</span><span class="token function">getPrice</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// OK: cart using its own internals</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">Customer</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> ShoppingCart shoppingCart<span class="token punctuation">;</span>
+
+  Money <span class="token function">getFirstCartItemPrice</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">return</span> shoppingCart<span class="token punctuation">.</span><span class="token function">getFirstItemPrice</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">// caller no longer knows cart internals</span>
+Money price <span class="token operator">=</span> customer<span class="token punctuation">.</span><span class="token function">getFirstCartItemPrice</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<h2 id="notes--common-exceptions">Notes / common exceptions</h2>
+<ul>
+<li>LoD is a <strong>guideline</strong>, not a ban on getters.</li>
+<li>Usually OK: simple property access (<code>customer.getName()</code>), stable collections (<code>list.size()</code>).</li>
+<li>Be careful: traversing multiple <strong>domain objects</strong> (<code>a.getB().getC().getD()</code>).</li>
+<li>Intentional chaining can be fine in <strong>fluent APIs/builders</strong> or <strong>DTO/value objects</strong>.</li>
+</ul>
+</div>
+</body>
+
+</html>

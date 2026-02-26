@@ -1,0 +1,362 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fundamentals &amp; Class Relationships</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="classes-vs-objects-oop">Classes vs Objects (OOP)</h1>
+<ul>
+<li>
+<p><strong>Class</strong>: <em>Blueprint/template</em> defining:</p>
+<ul>
+<li><strong>State</strong> = attributes/fields (data)</li>
+<li><strong>Behavior</strong> = methods (actions)</li>
+<li>Not a real thing by itself; used to create many similar things with independent state.</li>
+</ul>
+</li>
+<li>
+<p><strong>Object</strong>: <em>Instance of a class</em>:</p>
+<ul>
+<li>Concrete “thing” created from the class</li>
+<li>Has its <strong>own copy of fields</strong></li>
+<li>Uses the <strong>same methods/structure</strong> as the class</li>
+<li>Objects operate independently.</li>
+</ul>
+</li>
+</ul>
+<h2 id="example">example</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">Car</span> <span class="token punctuation">{</span> String brand<span class="token punctuation">;</span> <span class="token keyword">int</span> speed<span class="token punctuation">;</span> <span class="token keyword">void</span> <span class="token function">accelerate</span><span class="token punctuation">(</span><span class="token keyword">int</span> x<span class="token punctuation">)</span><span class="token punctuation">{</span> speed <span class="token operator">+=</span> x<span class="token punctuation">;</span> <span class="token punctuation">}</span> <span class="token punctuation">}</span>
+
+Car a <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Car</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span> Car b <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Car</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+a<span class="token punctuation">.</span><span class="token function">accelerate</span><span class="token punctuation">(</span><span class="token number">20</span><span class="token punctuation">)</span><span class="token punctuation">;</span> b<span class="token punctuation">.</span><span class="token function">accelerate</span><span class="token punctuation">(</span><span class="token number">40</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// same class, different state</span>
+</code></pre>
+<h1 id="enums-enumerations">Enums (Enumerations)</h1>
+<ul>
+<li><strong>Enum</strong>: a <strong>type-safe</strong> set of <strong>named constant values</strong> under one type.</li>
+<li>Use when a value can only be <strong>one of a fixed predefined options</strong>.</li>
+</ul>
+<h2 id="why-use-enums">Why use enums</h2>
+<ul>
+<li>Avoid <strong>magic values</strong> (random strings/ints like <code>"PENDING"</code> or <code>3</code>)</li>
+<li>Better <strong>readability</strong> (<code>OrderStatus.SHIPPED</code>)</li>
+<li><strong>Compiler checks</strong> prevent invalid values/typos</li>
+</ul>
+<h2 id="common-uses">Common uses</h2>
+<ul>
+<li>Status/state: <code>PENDING</code>, <code>SHIPPED</code>, …</li>
+<li>Categories/types: <code>CAR</code>, <code>BIKE</code>, …</li>
+</ul>
+<h2 id="example-1">Example</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">enum</span> OrderStatus <span class="token punctuation">{</span> PLACED<span class="token punctuation">,</span> SHIPPED<span class="token punctuation">,</span> DELIVERED <span class="token punctuation">}</span>
+OrderStatus s <span class="token operator">=</span> OrderStatus<span class="token punctuation">.</span>SHIPPED<span class="token punctuation">;</span>
+</code></pre>
+<h1 id="interfaces">Interfaces</h1>
+<ul>
+<li><strong>Interface</strong>: a <strong>contract</strong> (method signatures) that classes <strong>must implement</strong>.</li>
+<li>Defines <strong>what</strong> a component can do; implementations define <strong>how</strong>.</li>
+</ul>
+<h2 id="key-properties">Key properties</h2>
+<ul>
+<li><strong>Behavior without implementation</strong>: only declares operations.</li>
+<li><strong>Polymorphism</strong>: multiple classes implement the same interface; code can use them interchangeably.</li>
+<li><strong>Decoupling</strong>: depend on interfaces, not concrete classes → easier to <strong>extend</strong>, <strong>test (mock)</strong>, and <strong>maintain</strong>.</li>
+</ul>
+<h2 id="example-payment-gateway">Example (payment gateway)</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">PaymentGateway</span> <span class="token punctuation">{</span> <span class="token keyword">void</span> <span class="token function">initiatePayment</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">StripePayment</span> <span class="token keyword">implements</span> <span class="token class-name">PaymentGateway</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">initiatePayment</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Stripe: $"</span> <span class="token operator">+</span> amount<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">class</span> <span class="token class-name">RazorpayPayment</span> <span class="token keyword">implements</span> <span class="token class-name">PaymentGateway</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">initiatePayment</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Razorpay: ₹"</span> <span class="token operator">+</span> amount<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">CheckoutService</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> PaymentGateway pg<span class="token punctuation">;</span>
+  <span class="token function">CheckoutService</span><span class="token punctuation">(</span>PaymentGateway pg<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>pg <span class="token operator">=</span> pg<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">void</span> <span class="token function">setPaymentGateway</span><span class="token punctuation">(</span>PaymentGateway pg<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>pg <span class="token operator">=</span> pg<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">void</span> <span class="token function">checkout</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">)</span> <span class="token punctuation">{</span> pg<span class="token punctuation">.</span><span class="token function">initiatePayment</span><span class="token punctuation">(</span>amount<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h1 id="encapsulation">Encapsulation</h1>
+<ul>
+<li><strong>Encapsulation</strong> = <strong>bundle data + methods</strong> in one unit (class) + <strong>hide internal state</strong> + <strong>controlled access</strong>.</li>
+<li>Goal: outsiders know <strong>what you can do</strong>, not <strong>how it’s done</strong>.</li>
+</ul>
+<h2 id="why-it-matters">Why it matters</h2>
+<ul>
+<li><strong>Data hiding</strong>: protect sensitive/internal state.</li>
+<li><strong>Controlled updates + validation</strong>: enforce rules (prevent invalid state).</li>
+<li><strong>Maintainability</strong>: change internals without breaking callers.</li>
+<li><strong>Security/stability</strong>: reduce tampering/inconsistency.</li>
+</ul>
+<h2 id="how-it’s-achieved">How it’s achieved</h2>
+<ul>
+<li><strong>Access modifiers</strong>
+<ul>
+<li><code>private</code> for internal fields/helpers</li>
+<li><code>public</code> for the safe API</li>
+</ul>
+</li>
+<li><strong>Getters/Setters (or methods)</strong> to expose controlled read/write (often with validation).</li>
+</ul>
+<h2 id="example-2">Example</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">BankAccount</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">double</span> balance<span class="token punctuation">;</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">deposit</span><span class="token punctuation">(</span><span class="token keyword">double</span> amt<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>amt <span class="token operator">&lt;=</span> <span class="token number">0</span><span class="token punctuation">)</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">IllegalArgumentException</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    balance <span class="token operator">+=</span> amt<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">withdraw</span><span class="token punctuation">(</span><span class="token keyword">double</span> amt<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    <span class="token keyword">if</span> <span class="token punctuation">(</span>amt <span class="token operator">&lt;=</span> <span class="token number">0</span> <span class="token operator">||</span> amt <span class="token operator">&gt;</span> balance<span class="token punctuation">)</span> <span class="token keyword">throw</span> <span class="token keyword">new</span> <span class="token class-name">IllegalArgumentException</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    balance <span class="token operator">-=</span> amt<span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+
+  <span class="token keyword">public</span> <span class="token keyword">double</span> <span class="token function">getBalance</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> balance<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h1 id="abstraction">Abstraction</h1>
+<ul>
+<li><strong>Abstraction</strong> = <strong>hide complexity</strong> + <strong>expose essentials</strong> (“what”, not “how”).</li>
+<li>Benefits: <strong>lower cognitive load</strong>, <strong>cleaner APIs</strong>, <strong>modularity</strong>, <strong>reuse/substitutability</strong>, <strong>decoupled internals</strong>.</li>
+</ul>
+<h2 id="abstraction-vs-encapsulation">Abstraction vs Encapsulation</h2>
+<ul>
+<li><strong>Abstraction</strong>: hides <strong>implementation complexity</strong> (external view; simplified usage).</li>
+<li><strong>Encapsulation</strong>: hides/protects <strong>data/internal state</strong> (internal view; controlled access).</li>
+</ul>
+<h2 id="how-abstraction-is-achieved">How abstraction is achieved</h2>
+<ul>
+<li><strong>Abstract classes</strong>: partial blueprint (shared state/behavior + abstract methods subclasses must implement).</li>
+<li><strong>Interfaces</strong>: pure contract; unrelated classes can share the same API.</li>
+<li><strong>Public APIs</strong>: expose only high-level methods; keep low-level helpers <code>private</code>.</li>
+</ul>
+<h2 id="example-3">Example</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">abstract</span> <span class="token keyword">class</span> <span class="token class-name">Vehicle</span> <span class="token punctuation">{</span>
+  String brand<span class="token punctuation">;</span>
+  <span class="token function">Vehicle</span><span class="token punctuation">(</span>String brand<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>brand <span class="token operator">=</span> brand<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">abstract</span> <span class="token keyword">void</span> <span class="token function">start</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>        <span class="token comment">// what</span>
+  <span class="token keyword">void</span> <span class="token function">displayBrand</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span>brand<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">Car</span> <span class="token keyword">extends</span> <span class="token class-name">Vehicle</span> <span class="token punctuation">{</span>
+  <span class="token function">Car</span><span class="token punctuation">(</span>String brand<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">super</span><span class="token punctuation">(</span>brand<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">void</span> <span class="token function">start</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"Car starting"</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span> <span class="token comment">// how</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h1 id="inheritance">Inheritance</h1>
+<ul>
+<li><strong>Inheritance</strong>: a <strong>child/subclass</strong> inherits <strong>fields + methods</strong> from a <strong>parent/superclass</strong>.</li>
+<li>Purpose: <strong>code reuse</strong> + model <strong>“is-a”</strong> relationships; subclasses can <strong>extend</strong> or <strong>override</strong> behavior.</li>
+</ul>
+<h2 id="why-it-matters-1">Why it matters</h2>
+<ul>
+<li><strong>Reusability (DRY)</strong>: shared logic in one place.</li>
+<li><strong>Hierarchy</strong>: clear “is-a” modeling (e.g., <code>ElectricCar is a Car</code>).</li>
+<li><strong>Maintenance</strong>: fix/change superclass once → affects all subclasses.</li>
+<li>Enables <strong>polymorphism</strong>: treat subclass objects as superclass type.</li>
+</ul>
+<h2 id="how-it-works">How it works</h2>
+<ul>
+<li>Child gets all <strong>non-private</strong> members.</li>
+<li>Child can <strong>override</strong> methods (customize behavior).</li>
+<li>Child can <strong>add</strong> new fields/methods.</li>
+</ul>
+<h2 id="when-to-use--avoid">When to use / avoid</h2>
+<ul>
+<li>Use when there’s a true <strong>is-a</strong> relationship and the child still fulfills parent expectations.</li>
+<li>Avoid when it’s <strong>has-a/uses-a</strong> → prefer <strong>composition</strong> (less coupling, more flexible).</li>
+<li>Watch out for: <strong>deep hierarchies</strong>, <strong>tight coupling</strong>, inheriting just to “reuse code”.</li>
+</ul>
+<h2 id="example-4">Example</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">Car</span> <span class="token punctuation">{</span> <span class="token keyword">void</span> <span class="token function">startEngine</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">{</span><span class="token punctuation">}</span> <span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">ElectricCar</span> <span class="token keyword">extends</span> <span class="token class-name">Car</span> <span class="token punctuation">{</span> <span class="token keyword">void</span> <span class="token function">chargeBattery</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">{</span><span class="token punctuation">}</span> <span class="token punctuation">}</span>
+<span class="token keyword">class</span> <span class="token class-name">GasCar</span> <span class="token keyword">extends</span> <span class="token class-name">Car</span> <span class="token punctuation">{</span> <span class="token keyword">void</span> <span class="token function">fillTank</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">{</span><span class="token punctuation">}</span> <span class="token punctuation">}</span>
+</code></pre>
+<h2 id="difference-abstraction-vs-inheritance-separately">Difference: Abstraction vs Inheritance (separately)</h2>
+<p><strong>Abstraction</strong></p>
+<ul>
+<li>Goal: <strong>simplify usage</strong> by exposing <strong>essential operations</strong> and hiding <strong>implementation complexity</strong> (“what”, not “how”).</li>
+<li>Implemented via: <strong>interfaces</strong>, <strong>abstract classes</strong>, and <strong>clean public APIs</strong>.</li>
+<li>Concern: <strong>API/design view</strong> of a component.</li>
+</ul>
+<p><strong>Inheritance</strong></p>
+<ul>
+<li>Goal: <strong>reuse/extend behavior</strong> by creating a <strong>parent → child</strong> relationship (“is-a”).</li>
+<li>Implemented via: <code>extends</code> (and method overriding).</li>
+<li>Concern: <strong>code sharing + hierarchy</strong>; can increase coupling if overused.</li>
+</ul>
+<h1 id="polymorphism">Polymorphism</h1>
+<ul>
+<li><strong>Polymorphism</strong>: same <strong>method name / interface</strong> → <strong>different behavior</strong> depending on the object.</li>
+<li>Write code against a <strong>common type</strong> (interface/base class); the <strong>concrete implementation</strong> decides the behavior.</li>
+</ul>
+<h2 id="why-it-matters-2">Why it matters</h2>
+<ul>
+<li><strong>Loose coupling</strong> (depend on abstractions, not concrete classes)</li>
+<li><strong>Extensible</strong> (add new implementations without changing core code; OCP)</li>
+<li><strong>Reusable/scalable</strong> design</li>
+</ul>
+<h2 id="types">Types</h2>
+<ul>
+<li><strong>Compile-time (overloading)</strong>: same method name, different parameter list; chosen by compiler.</li>
+<li><strong>Runtime (overriding)</strong>: subclass/interface implementation overrides method; chosen at runtime by actual object type.</li>
+</ul>
+<h2 id="example-5">Example</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">NotificationSender</span> <span class="token punctuation">{</span> <span class="token keyword">void</span> <span class="token function">send</span><span class="token punctuation">(</span>String msg<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">EmailSender</span> <span class="token keyword">implements</span> <span class="token class-name">NotificationSender</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">send</span><span class="token punctuation">(</span>String msg<span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"EMAIL: "</span> <span class="token operator">+</span> msg<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+<span class="token keyword">class</span> <span class="token class-name">SmsSender</span> <span class="token keyword">implements</span> <span class="token class-name">NotificationSender</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">send</span><span class="token punctuation">(</span>String msg<span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span><span class="token string">"SMS: "</span> <span class="token operator">+</span> msg<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">void</span> <span class="token function">notifyUser</span><span class="token punctuation">(</span>NotificationSender sender<span class="token punctuation">,</span> String msg<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  sender<span class="token punctuation">.</span><span class="token function">send</span><span class="token punctuation">(</span>msg<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token comment">// behavior depends on concrete sender</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h1 id="association-class-relationship">Association (Class Relationship)</h1>
+<ul>
+<li><strong>Association</strong>: a relationship where one object <strong>uses/communicates with/holds a reference to</strong> another.</li>
+<li>Models <strong>“has-a / uses-a”</strong> with <strong>independent lifecycles</strong> (neither owns the other).</li>
+</ul>
+<h2 id="key-ideas">Key ideas</h2>
+<ul>
+<li>Objects can exist <strong>without</strong> each other (loose coupling).</li>
+<li>Can be <strong>unidirectional</strong> (A knows B) or <strong>bidirectional</strong> (A knows B and B knows A).</li>
+<li>Common multiplicities: <strong>1–1</strong>, <strong>1–many</strong>, <strong>many–many</strong>.</li>
+</ul>
+<h2 id="example-unidirectional">Example (unidirectional)</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">PaymentGateway</span> <span class="token punctuation">{</span> <span class="token keyword">void</span> <span class="token function">process</span><span class="token punctuation">(</span><span class="token keyword">double</span> amt<span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span> <span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">Order</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> PaymentGateway gateway<span class="token punctuation">;</span>
+  <span class="token function">Order</span><span class="token punctuation">(</span>PaymentGateway gateway<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>gateway <span class="token operator">=</span> gateway<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+  <span class="token keyword">void</span> <span class="token function">checkout</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span> gateway<span class="token punctuation">.</span><span class="token function">process</span><span class="token punctuation">(</span><span class="token number">100.0</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h1 id="aggregation-class-relationship">Aggregation (Class Relationship)</h1>
+<ul>
+<li><strong>Aggregation</strong>: a <strong>whole–part</strong> relationship where the <strong>whole holds references</strong> to parts, but <strong>does not own their lifecycle</strong>.</li>
+<li>Parts can <strong>exist independently</strong> and may be <strong>shared</strong> across multiple wholes.</li>
+</ul>
+<h2 id="key-points">Key points</h2>
+<ul>
+<li>“has-a” with <strong>loose ownership</strong></li>
+<li>Whole/part can be created/destroyed <strong>independently</strong></li>
+<li>Use when grouping/containing is logical, not lifecycle ownership</li>
+</ul>
+<h2 id="example-6">Example</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">Professor</span> <span class="token punctuation">{</span> String name<span class="token punctuation">;</span> <span class="token function">Professor</span><span class="token punctuation">(</span>String n<span class="token punctuation">)</span><span class="token punctuation">{</span> name <span class="token operator">=</span> n<span class="token punctuation">;</span> <span class="token punctuation">}</span> <span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">Department</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> List<span class="token operator">&lt;</span>Professor<span class="token operator">&gt;</span> professors<span class="token punctuation">;</span>
+  <span class="token function">Department</span><span class="token punctuation">(</span>List<span class="token operator">&lt;</span>Professor<span class="token operator">&gt;</span> professors<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>professors <span class="token operator">=</span> professors<span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h1 id="composition-class-relationship">Composition (Class Relationship)</h1>
+<ul>
+<li><strong>Composition</strong>: strongest <strong>has-a</strong> relationship: the <strong>whole owns parts</strong> and <strong>controls their lifecycle</strong>.</li>
+<li>If the <strong>whole is destroyed</strong>, its <strong>parts are destroyed</strong> too.</li>
+<li>Parts are <strong>not shared</strong> and have <strong>no meaning outside</strong> the whole.</li>
+</ul>
+<h2 id="when-to-use">When to use</h2>
+<ul>
+<li>Part <strong>can’t/shouldn’t exist</strong> without the whole</li>
+<li>Whole <strong>creates/manages</strong> parts</li>
+<li>Parts <strong>not reused</strong> elsewhere</li>
+<li>Often preferred over inheritance for flexible design (“favor composition”)</li>
+</ul>
+<h2 id="example-7">Example</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">Room</span> <span class="token punctuation">{</span> <span class="token function">Room</span><span class="token punctuation">(</span>String name<span class="token punctuation">)</span> <span class="token punctuation">{</span><span class="token punctuation">}</span> <span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">House</span> <span class="token punctuation">{</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> List<span class="token operator">&lt;</span>Room<span class="token operator">&gt;</span> rooms <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">ArrayList</span><span class="token operator">&lt;</span><span class="token operator">&gt;</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token function">House</span><span class="token punctuation">(</span><span class="token punctuation">)</span> <span class="token punctuation">{</span>
+    rooms<span class="token punctuation">.</span><span class="token function">add</span><span class="token punctuation">(</span><span class="token keyword">new</span> <span class="token class-name">Room</span><span class="token punctuation">(</span><span class="token string">"Living"</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+    rooms<span class="token punctuation">.</span><span class="token function">add</span><span class="token punctuation">(</span><span class="token keyword">new</span> <span class="token class-name">Room</span><span class="token punctuation">(</span><span class="token string">"Kitchen"</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+  <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h1 id="dependency-class-relationship">Dependency (Class Relationship)</h1>
+<ul>
+<li><strong>Dependency</strong>: weakest relationship—Class A <strong>temporarily uses</strong> Class B to do a task, with <strong>no permanent reference/ownership</strong>.</li>
+<li>Typically via <strong>method parameters</strong>, <strong>local variables/instantiation inside a method</strong>, or <strong>return types</strong>.</li>
+</ul>
+<h2 id="key-points-1">Key points</h2>
+<ul>
+<li><strong>Short-lived</strong> (often only during a method call)</li>
+<li><strong>No field stored</strong> → not structural like association/aggregation/composition</li>
+<li>“uses-a” for a specific action</li>
+</ul>
+<h2 id="example-8">Example</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">class</span> <span class="token class-name">Document</span> <span class="token punctuation">{</span> String <span class="token function">getContent</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">{</span> <span class="token keyword">return</span> <span class="token string">"x"</span><span class="token punctuation">;</span> <span class="token punctuation">}</span> <span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">Printer</span> <span class="token punctuation">{</span>
+  <span class="token keyword">void</span> <span class="token function">print</span><span class="token punctuation">(</span>Document doc<span class="token punctuation">)</span> <span class="token punctuation">{</span> System<span class="token punctuation">.</span>out<span class="token punctuation">.</span><span class="token function">println</span><span class="token punctuation">(</span>doc<span class="token punctuation">.</span><span class="token function">getContent</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span> <span class="token comment">// dependency</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h1 id="dependency-inversion-dip">Dependency Inversion (DIP)</h1>
+<ul>
+<li><strong>DIP</strong>: high-level code (business logic) should <strong>not depend on low-level details</strong>; <strong>both depend on abstractions</strong> (interfaces).</li>
+<li><strong>Abstractions</strong> should not depend on details; <strong>details depend on abstractions</strong>.</li>
+</ul>
+<h2 id="key-points-2">Key points</h2>
+<ul>
+<li>Depend on <strong>interfaces</strong>, not concrete classes.</li>
+<li>Swap implementations without changing high-level code.</li>
+<li>Easier testing (mock the interface).</li>
+</ul>
+<h2 id="example-9">Example</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">Sender</span> <span class="token punctuation">{</span> <span class="token keyword">void</span> <span class="token function">send</span><span class="token punctuation">(</span>String msg<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>        <span class="token comment">// abstraction</span>
+
+<span class="token keyword">class</span> <span class="token class-name">EmailSender</span> <span class="token keyword">implements</span> <span class="token class-name">Sender</span> <span class="token punctuation">{</span>              <span class="token comment">// detail</span>
+  <span class="token keyword">public</span> <span class="token keyword">void</span> <span class="token function">send</span><span class="token punctuation">(</span>String msg<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token comment">/* ... */</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">NotificationService</span> <span class="token punctuation">{</span>                        <span class="token comment">// high-level</span>
+  <span class="token keyword">private</span> <span class="token keyword">final</span> Sender sender<span class="token punctuation">;</span>
+  <span class="token function">NotificationService</span><span class="token punctuation">(</span>Sender sender<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">this</span><span class="token punctuation">.</span>sender <span class="token operator">=</span> sender<span class="token punctuation">;</span> <span class="token punctuation">}</span> <span class="token comment">// depends on abstraction</span>
+  <span class="token keyword">void</span> <span class="token function">notifyUser</span><span class="token punctuation">(</span>String msg<span class="token punctuation">)</span> <span class="token punctuation">{</span> sender<span class="token punctuation">.</span><span class="token function">send</span><span class="token punctuation">(</span>msg<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h1 id="realization-implementation">Realization (Implementation)</h1>
+<ul>
+<li><strong>Realization</strong>: <strong>implements a contract</strong> — a class <strong>implements an interface</strong> (or fulfills an abstract contract).</li>
+<li>Interface = <strong>what</strong> must be done; implementing class = <strong>how</strong> it’s done.</li>
+<li>Many classes can realize the same interface differently.</li>
+</ul>
+<h2 id="key-points-3">Key points</h2>
+<ul>
+<li>Think <strong>capability</strong> sharing across unrelated classes.</li>
+<li>Promotes <strong>flexibility</strong> + <strong>loose coupling</strong>.</li>
+</ul>
+<h2 id="realization-vs-inheritance">Realization vs Inheritance</h2>
+<ul>
+<li><strong>Inheritance</strong>: “<strong>is-a</strong>” (identity) + can inherit <strong>state + implementation</strong>.</li>
+<li><strong>Realization (interface)</strong>: “<strong>can-do</strong>” (capability) + shares <strong>only method contract</strong>, not state.</li>
+</ul>
+<h2 id="example-10">Example</h2>
+<pre class=" language-java"><code class="prism  language-java"><span class="token keyword">interface</span> <span class="token class-name">PaymentMethod</span> <span class="token punctuation">{</span> <span class="token keyword">boolean</span> <span class="token function">pay</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">)</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">CreditCardPayment</span> <span class="token keyword">implements</span> <span class="token class-name">PaymentMethod</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">boolean</span> <span class="token function">pay</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> <span class="token boolean">true</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+
+<span class="token keyword">class</span> <span class="token class-name">PayPalPayment</span> <span class="token keyword">implements</span> <span class="token class-name">PaymentMethod</span> <span class="token punctuation">{</span>
+  <span class="token keyword">public</span> <span class="token keyword">boolean</span> <span class="token function">pay</span><span class="token punctuation">(</span><span class="token keyword">double</span> amount<span class="token punctuation">)</span> <span class="token punctuation">{</span> <span class="token keyword">return</span> <span class="token boolean">true</span><span class="token punctuation">;</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+</div>
+</body>
+
+</html>

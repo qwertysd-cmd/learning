@@ -1,0 +1,1948 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Databases</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="database-types-landscape--when-to-use">Database Types (Landscape + When to Use)</h1>
+<h2 id="why-different-database-types-exist">Why different database types exist</h2>
+<p>Relational databases dominated early on, but internet-scale systems introduced pressures that pushed new designs:</p>
+<ul>
+<li><strong>Massive scale</strong> (billions of users/rows) → single-machine RDBMS limits</li>
+<li><strong>Flexible schemas</strong> → frequent changes made rigid migrations painful</li>
+<li><strong>Specialized access patterns</strong> → search, graph traversals, time-series aggregations</li>
+<li><strong>Geographic distribution</strong> → multi-region replication + lower latency needs</li>
+</ul>
+<p>Result: <strong>NoSQL</strong> + specialized databases. Modern systems often use <strong>multiple databases</strong> (“polyglot persistence”).</p>
+<hr>
+<h2 id="the-main-categories-big-picture">The main categories (big picture)</h2>
+<ul>
+<li><strong>Relational (RDBMS)</strong>: tables + SQL + ACID</li>
+<li><strong>Key-Value</strong>: key → value lookups</li>
+<li><strong>Document</strong>: JSON-like documents with flexible schema</li>
+<li><strong>Wide-Column</strong>: partitioned keyspaces + high write throughput (Cassandra-like)</li>
+<li><strong>Graph</strong>: nodes/edges optimized for relationship traversals</li>
+<li><strong>Specialized</strong>: time-series, search, vector, etc.</li>
+</ul>
+<hr>
+<h2 id="relational-databases-rdbms">1) Relational Databases (RDBMS)</h2>
+<p><strong>Model</strong></p>
+<ul>
+<li>Tables (rows/columns), strict schema, relationships via foreign keys.</li>
+<li>Query via <strong>SQL</strong> (joins, aggregations, subqueries).</li>
+</ul>
+<p><strong>Strengths</strong></p>
+<ul>
+<li><strong>ACID transactions</strong> and strong consistency (great for correctness-critical systems).</li>
+<li>Powerful querying (joins + analytics).</li>
+<li>Mature ecosystem/tooling.</li>
+</ul>
+<p><strong>Weaknesses</strong></p>
+<ul>
+<li>Harder horizontal scaling (sharding is complex; some SQL features become harder).</li>
+<li>Schema changes require migrations (can be slow/risky at scale).</li>
+<li>Not ideal for highly variable/nested data without denormalization.</li>
+</ul>
+<p><strong>Use when</strong></p>
+<ul>
+<li>You need ACID + strong integrity (payments, inventory, orders).</li>
+<li>Data is structured with clear relationships and you need joins.</li>
+<li>Scale fits a primary + replicas (or manageable sharding).</li>
+</ul>
+<p><strong>Examples</strong></p>
+<ul>
+<li>PostgreSQL, MySQL, Oracle, SQL Server.</li>
+</ul>
+<hr>
+<h2 id="key-value-stores">2) Key-Value Stores</h2>
+<p><strong>Model</strong></p>
+<ul>
+<li>Giant hash map: <code>GET/PUT/DELETE</code> by key. Values are often opaque blobs (JSON/binary).</li>
+</ul>
+<p><strong>Strengths</strong></p>
+<ul>
+<li>Very fast lookups (often O(1), sub-ms).</li>
+<li>Excellent horizontal scaling via partitioning by key.</li>
+<li>Simple operational model for many use cases.</li>
+</ul>
+<p><strong>Weaknesses</strong></p>
+<ul>
+<li>Limited queries (mostly by exact key; no joins).</li>
+<li>Aggregations require application-side processing.</li>
+<li>Modeling relationships is manual.</li>
+</ul>
+<p><strong>Use when</strong></p>
+<ul>
+<li>Caching, sessions, shopping carts, counters/leaderboards, user settings.</li>
+<li>You always know the lookup key.</li>
+</ul>
+<p><strong>Examples</strong></p>
+<ul>
+<li>Redis, DynamoDB, Memcached, etcd.</li>
+</ul>
+<hr>
+<h2 id="document-databases">3) Document Databases</h2>
+<p><strong>Model</strong></p>
+<ul>
+<li>Collections of JSON/BSON-like documents; documents can be nested and vary in shape.</li>
+</ul>
+<p><strong>Strengths</strong></p>
+<ul>
+<li><strong>Schema flexibility</strong> (easy to add fields).</li>
+<li>Natural mapping to application objects.</li>
+<li>Embedding related data reduces need for joins.</li>
+</ul>
+<p><strong>Weaknesses</strong></p>
+<ul>
+<li>Joins are limited; you often denormalize.</li>
+<li>Embedding can duplicate data.</li>
+<li>Flexibility can turn into inconsistent data without discipline.</li>
+</ul>
+<p><strong>Use when</strong></p>
+<ul>
+<li>Hierarchical/nested data (profiles, catalogs, CMS content).</li>
+<li>Rapid evolution of schema and product features.</li>
+</ul>
+<p><strong>Examples</strong></p>
+<ul>
+<li>MongoDB, CouchDB, Firestore, DocumentDB.</li>
+</ul>
+<hr>
+<h2 id="wide-column-stores">4) Wide-Column Stores</h2>
+<p><strong>Model</strong></p>
+<ul>
+<li>Partitioned by a <strong>row key</strong>, with column families; rows can have dynamic columns.</li>
+<li>Designed for massive distributed storage.</li>
+</ul>
+<p><strong>Strengths</strong></p>
+<ul>
+<li>Extremely scalable (petabytes, high write throughput).</li>
+<li>Good for append-heavy workloads and multi-DC replication.</li>
+<li>Tunable consistency in many systems.</li>
+</ul>
+<p><strong>Weaknesses</strong></p>
+<ul>
+<li>Query patterns must fit primary key/partition design (less flexible than SQL).</li>
+<li>Denormalization is common; no joins.</li>
+<li>Operational complexity can be high.</li>
+</ul>
+<p><strong>Use when</strong></p>
+<ul>
+<li>Huge scale + high writes (event logs, IoT ingestion, time-ordered data at scale).</li>
+<li>Multi-region availability is important.</li>
+</ul>
+<p><strong>Examples</strong></p>
+<ul>
+<li>Cassandra, HBase, ScyllaDB, Bigtable.</li>
+</ul>
+<hr>
+<h2 id="graph-databases">5) Graph Databases</h2>
+<p><strong>Model</strong></p>
+<ul>
+<li>Nodes (entities) + edges (relationships) with properties.</li>
+<li>Optimized for <strong>multi-hop traversals</strong> and pattern matching.</li>
+</ul>
+<p><strong>Strengths</strong></p>
+<ul>
+<li>Relationship queries are fast and natural (friends-of-friends, paths, dependency graphs).</li>
+<li>Great for complex graph pattern detection.</li>
+</ul>
+<p><strong>Weaknesses</strong></p>
+<ul>
+<li>Not ideal for simple CRUD without heavy relationships.</li>
+<li>Horizontal scaling is challenging (graph partitioning is hard).</li>
+<li>Different query languages/learning curve.</li>
+</ul>
+<p><strong>Use when</strong></p>
+<ul>
+<li>Social networks, recommendations, fraud rings, knowledge graphs, dependency analysis.</li>
+</ul>
+<p><strong>Examples</strong></p>
+<ul>
+<li>Neo4j, Amazon Neptune, TigerGraph, ArangoDB.</li>
+</ul>
+<hr>
+<h2 id="specialized-databases">6) Specialized Databases</h2>
+<h3 id="time-series-databases">Time-Series Databases</h3>
+<ul>
+<li>Optimized for timestamped points + time-window aggregations (avg/max/p95).</li>
+<li>Use for: metrics, monitoring, IoT, stock prices.</li>
+<li>Examples: InfluxDB, TimescaleDB, Prometheus, QuestDB.</li>
+</ul>
+<h3 id="full-text-search-engines">Full-Text Search Engines</h3>
+<ul>
+<li>Optimized for text search + relevance ranking + filtering (inverted index).</li>
+<li>Use for: product search, log search/analytics, faceted navigation.</li>
+<li>Examples: Elasticsearch, Solr.</li>
+</ul>
+<h3 id="vector-databases">Vector Databases</h3>
+<ul>
+<li>Store embeddings (vectors) and support similarity search (semantic search, recommendations).</li>
+<li>Use for: AI search, RAG, image similarity, personalization.</li>
+<li>Examples: Pinecone, Milvus, Weaviate, Qdrant.</li>
+</ul>
+<hr>
+<h2 id="choosing-the-right-database-interview-mindset">Choosing the right database (interview mindset)</h2>
+<p>Don’t start with a brand (Postgres/Mongo/etc.). Start with requirements:</p>
+<ul>
+<li>Data shape: relational vs document vs graph vs time-series</li>
+<li>Access patterns: key lookup, joins, traversals, search, aggregates</li>
+<li>Consistency: strong vs eventual/tunable</li>
+<li>Scale: reads/writes, storage size, multi-region needs</li>
+<li>Operational complexity: what you can support</li>
+</ul>
+<hr>
+<h2 id="polyglot-persistence-common-in-real-systems">Polyglot persistence (common in real systems)</h2>
+<p>A single system often uses multiple databases:</p>
+<ul>
+<li>Postgres: users + orders (ACID)</li>
+<li>Redis: sessions + caching</li>
+<li>MongoDB: product catalog</li>
+<li>Elasticsearch: search</li>
+<li>Cassandra: event logs</li>
+<li>Vector DB: semantic search</li>
+</ul>
+<p>Trade-off: more moving parts, but each store is used for what it’s best at.</p>
+<h1 id="sql-vs-nosql-concise-but-detailed--full-differences-table">SQL vs NoSQL (concise but detailed) + Full Differences Table</h1>
+<p>SQL and NoSQL are two broad approaches to storing and querying data. The “right” choice depends on your <strong>data model</strong>, <strong>query patterns</strong>, <strong>consistency needs</strong>, and <strong>scale</strong>. Many real systems use <strong>both</strong> (polyglot persistence).</p>
+<hr>
+<h2 id="data-model">1) Data Model</h2>
+<h3 id="sql-relational">SQL (Relational)</h3>
+<ul>
+<li>Data is stored in <strong>tables</strong> (rows/columns).</li>
+<li>Relationships are explicit via <strong>foreign keys</strong>.</li>
+<li>Great when you need <strong>joins</strong> and relational integrity (users ↔ orders ↔ payments).</li>
+</ul>
+<h3 id="nosql-non-relational-multiple-models">NoSQL (Non-relational: multiple models)</h3>
+<ul>
+<li>You pick a model that matches your access pattern:
+<ul>
+<li><strong>Key-value</strong>: <code>key → value</code> (fast lookups, caching, sessions)</li>
+<li><strong>Document</strong>: JSON-like documents (nested data, flexible shape)</li>
+<li><strong>Column-family / wide-column</strong>: high write throughput, partitioned by key (event logs, time-series at scale)</li>
+<li><strong>Graph</strong>: nodes/edges for relationship traversals (social/recommendations/fraud)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="schema">2) Schema</h2>
+<h3 id="sql">SQL</h3>
+<ul>
+<li><strong>Schema-on-write</strong>: structure is defined upfront and enforced by the DB.</li>
+<li>Pros: strong validation, consistency, fewer “weird” records.</li>
+<li>Cons: schema changes require <strong>migrations</strong>, which can be operationally heavy at scale.</li>
+</ul>
+<h3 id="nosql">NoSQL</h3>
+<ul>
+<li><strong>Schema-flexible / schema-less</strong> (often “schema-on-read”): records can vary.</li>
+<li>Pros: easier evolution, faster iteration for changing requirements.</li>
+<li>Cons: you must enforce consistency in the <strong>application</strong> (or via schema validation features if available).</li>
+</ul>
+<hr>
+<h2 id="scalability">3) Scalability</h2>
+<h3 id="sql-1">SQL</h3>
+<ul>
+<li>Traditionally scales <strong>vertically</strong> (bigger machine).</li>
+<li>Horizontal scaling exists (read replicas, sharding) but is harder—especially when you rely on joins and multi-row transactions.</li>
+</ul>
+<h3 id="nosql-1">NoSQL</h3>
+<ul>
+<li>Typically designed for <strong>horizontal scaling</strong> from day 1:
+<ul>
+<li>partition/shard data across nodes</li>
+<li>replicate for availability</li>
+</ul>
+</li>
+<li>Better fit for very large data volumes and high distributed throughput.</li>
+</ul>
+<hr>
+<h2 id="consistency">4) Consistency</h2>
+<h3 id="sql-2">SQL</h3>
+<ul>
+<li>Common default: <strong>strong consistency</strong> with ACID semantics—reads reflect the latest committed writes (within the DB’s consistency model).</li>
+</ul>
+<h3 id="nosql-2">NoSQL</h3>
+<ul>
+<li>Often <strong>eventually consistent</strong> by default to improve availability/partition tolerance.</li>
+<li>Many systems offer <strong>tunable consistency</strong> (you can trade latency/availability for freshness on a per-operation basis).</li>
+</ul>
+<hr>
+<h2 id="query-language">5) Query Language</h2>
+<h3 id="sql-3">SQL</h3>
+<ul>
+<li><strong>SQL is standardized</strong> and expressive:
+<ul>
+<li>joins, aggregations, group-by, subqueries</li>
+<li>complex ad-hoc analytics</li>
+</ul>
+</li>
+</ul>
+<h3 id="nosql-3">NoSQL</h3>
+<ul>
+<li>No single standard; queries depend on the database type:
+<ul>
+<li>MongoDB query/aggregation pipeline</li>
+<li>Cassandra CQL (query patterns tied to primary key)</li>
+<li>Graph query languages (Cypher/Gremlin)</li>
+</ul>
+</li>
+<li>Often less friendly for arbitrary joins; you model data around how you query it.</li>
+</ul>
+<hr>
+<h2 id="transaction-support">6) Transaction Support</h2>
+<h3 id="sql-4">SQL</h3>
+<ul>
+<li>Full <strong>ACID transactions</strong> are first-class:
+<ul>
+<li>atomic multi-row/multi-table updates</li>
+<li>strong integrity guarantees</li>
+</ul>
+</li>
+<li>Best for workflows where correctness is non-negotiable (money, inventory).</li>
+</ul>
+<h3 id="nosql-4">NoSQL</h3>
+<ul>
+<li>Many systems follow <strong>BASE</strong> principles (availability first), but capabilities vary:
+<ul>
+<li>some support ACID <strong>within a single document/partition</strong></li>
+<li>some support broader transactions with trade-offs</li>
+</ul>
+</li>
+<li>A common pattern is <strong>eventual consistency</strong> + idempotent processing + compensating actions.</li>
+</ul>
+<hr>
+<h2 id="performance-what-each-is-optimized-for">7) Performance (what each is optimized for)</h2>
+<h3 id="sql-5">SQL</h3>
+<ul>
+<li>Excellent for relational workloads and complex queries when indexed properly.</li>
+<li>Can struggle with very high write throughput or massive joins at extreme scale without careful sharding/denormalization.</li>
+</ul>
+<h3 id="nosql-5">NoSQL</h3>
+<ul>
+<li>Often optimized for <strong>high-throughput reads/writes</strong> on distributed clusters.</li>
+<li>Denormalization and “query-shaped data” can make reads very fast, but shifts complexity to data modeling.</li>
+</ul>
+<hr>
+<h2 id="use-cases-rule-of-thumb">8) Use Cases (rule of thumb)</h2>
+<h3 id="prefer-sql-when">Prefer SQL when</h3>
+<ul>
+<li>Strong consistency + transactions (payments, ledgers, inventory)</li>
+<li>Relational queries/joins are core</li>
+<li>Data is structured and constraints matter (ERP/CRM)</li>
+</ul>
+<h3 id="prefer-nosql-when">Prefer NoSQL when</h3>
+<ul>
+<li>Schema changes frequently or data is semi/unstructured</li>
+<li>Need massive horizontal scale and high throughput</li>
+<li>Event-driven, logging, real-time analytics, large distributed systems</li>
+<li>Relationship traversals (graph DB) or full-text search (search engine) or embeddings (vector DB)</li>
+</ul>
+<hr>
+<h2 id="full-differences-table">Full Differences Table</h2>
+
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>SQL (Relational)</th>
+<th>NoSQL (Non-Relational)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Data Model</strong></td>
+<td>Structured, table-based with fixed schemas and relationships</td>
+<td>Flexible data models (document, key-value, column-family, graph)</td>
+</tr>
+<tr>
+<td><strong>Schema</strong></td>
+<td>Rigid; must be predefined with strict structure</td>
+<td>Schema-less or flexible; allows dynamic and unstructured data</td>
+</tr>
+<tr>
+<td><strong>Scalability</strong></td>
+<td>Vertical scaling (scale-up)</td>
+<td>Horizontal scaling (scale-out) across distributed nodes</td>
+</tr>
+<tr>
+<td><strong>Consistency</strong></td>
+<td>Strong consistency with ACID transactions</td>
+<td>Eventual consistency, though tunable in some systems (e.g., MongoDB)</td>
+</tr>
+<tr>
+<td><strong>Query Language</strong></td>
+<td>SQL (standardized and powerful for complex queries)</td>
+<td>Varies (e.g., MongoDB query language, Cassandra Query Language)</td>
+</tr>
+<tr>
+<td><strong>Transaction Support</strong></td>
+<td>Full ACID (Atomicity, Consistency, Isolation, Durability)</td>
+<td>BASE model (Basically Available, Soft state, Eventually consistent); some support ACID in limited contexts</td>
+</tr>
+<tr>
+<td><strong>Performance</strong></td>
+<td>Optimized for complex queries and relationships, slower for large-scale writes</td>
+<td>Optimized for high-throughput reads/writes, especially in distributed systems</td>
+</tr>
+<tr>
+<td><strong>Use Cases</strong></td>
+<td>Best for structured data and applications needing strong consistency (e.g., financial systems, ERP, CRM)</td>
+<td>Best for unstructured/semi-structured data and large-scale distributed systems (e.g., big data, real-time analytics, social media)</td>
+</tr>
+<tr>
+<td><strong>Scaling Challenges</strong></td>
+<td>Difficult to shard or partition across servers</td>
+<td>Built to shard and distribute data easily</td>
+</tr>
+<tr>
+<td><strong>Data Integrity</strong></td>
+<td>High; enforces strong data integrity through constraints and relationships</td>
+<td>Varies; integrity is often managed at the application level</td>
+</tr>
+<tr>
+<td><strong>Joins and Relationships</strong></td>
+<td>Supports complex joins between tables and foreign key relationships</td>
+<td>Relationships are either embedded (documents) or handled differently (e.g., graph databases)</td>
+</tr>
+<tr>
+<td><strong>Examples</strong></td>
+<td>MySQL, PostgreSQL, Oracle, SQL Server</td>
+<td>MongoDB, Cassandra, DynamoDB, Redis, Neo4j</td>
+</tr>
+</tbody>
+</table><h1 id="acid-transactions">ACID Transactions</h1>
+<h2 id="what-is-a-database-transaction">What is a Database Transaction?</h2>
+<ul>
+<li>A <strong>transaction</strong> is a sequence of DB operations (insert/update/delete) treated as <strong>one unit of work</strong>:
+<ul>
+<li>it <strong>commits</strong> entirely or <strong>rolls back</strong> entirely</li>
+</ul>
+</li>
+<li>Prevents problems like:
+<ul>
+<li><strong>partial updates</strong> (money deducted but not credited)</li>
+<li>inconsistent state during crashes</li>
+<li>concurrency conflicts (two users buying the last ticket)</li>
+</ul>
+</li>
+</ul>
+<p>ACID = <strong>Atomicity, Consistency, Isolation, Durability</strong>.</p>
+<hr>
+<h2 id="atomicity">1) Atomicity</h2>
+<p><strong>Meaning</strong></p>
+<ul>
+<li>“All or nothing”: either every step of the transaction is applied, or none is.</li>
+</ul>
+<p><strong>Example</strong></p>
+<ul>
+<li>Bank transfer:
+<ul>
+<li>debit A</li>
+<li>credit B<br>
+If credit fails, debit must not remain.</li>
+</ul>
+</li>
+</ul>
+<h3 id="how-databases-implement-atomicity">How databases implement atomicity</h3>
+<ol>
+<li><strong>Transaction logs / Write-Ahead Log (WAL)</strong>
+<ul>
+<li>DB records intended changes to a durable log <strong>before</strong> updating data pages.</li>
+<li>On crash:
+<ul>
+<li>committed but not flushed → <strong>redo</strong></li>
+<li>uncommitted partial work → <strong>undo</strong></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Commit/Rollback protocol</strong>
+<ul>
+<li><code>BEGIN</code> … <code>COMMIT</code> makes changes permanent.</li>
+<li>Any failure (or explicit <code>ROLLBACK</code>) reverts all changes since <code>BEGIN</code>.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="consistency-1">2) Consistency</h2>
+<p><strong>Meaning (in ACID context)</strong></p>
+<ul>
+<li>A transaction must move the DB from one <strong>valid state</strong> to another <strong>valid state</strong>.</li>
+<li>All rules/constraints must hold:
+<ul>
+<li>PK/unique constraints</li>
+<li>foreign keys</li>
+<li>check constraints (e.g., stock can’t go negative)</li>
+</ul>
+</li>
+</ul>
+<p><strong>Example</strong></p>
+<ul>
+<li>Order should not reduce stock below 0. If it would, the transaction cannot commit.</li>
+</ul>
+<h3 id="how-consistency-is-implemented">How consistency is implemented</h3>
+<ol>
+<li><strong>Schema constraints</strong>
+<ul>
+<li><code>NOT NULL</code>, <code>UNIQUE</code>, <code>PRIMARY KEY</code>, <code>FOREIGN KEY</code>, <code>CHECK</code></li>
+</ul>
+</li>
+<li><strong>Triggers / stored procedures</strong>
+<ul>
+<li>enforce extra rules automatically</li>
+</ul>
+</li>
+<li><strong>Application validation</strong>
+<ul>
+<li>additional business rule checks before hitting DB (but DB remains final guardrail)</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="isolation">3) Isolation</h2>
+<p><strong>Meaning</strong></p>
+<ul>
+<li>Concurrent transactions shouldn’t see each other’s <strong>intermediate (uncommitted)</strong> states.</li>
+<li>Gives the illusion transactions run one-by-one, even if they’re concurrent.</li>
+</ul>
+<h3 id="concurrency-anomalies-what-isolation-prevents">Concurrency anomalies (what isolation prevents)</h3>
+<ol>
+<li><strong>Dirty read</strong>
+<ul>
+<li>T1 reads data written by T2 that hasn’t committed; T2 rolls back → T1 read “fake” data.</li>
+</ul>
+</li>
+<li><strong>Non-repeatable read</strong>
+<ul>
+<li>T1 reads a row twice; T2 commits an update in between → T1 sees different values.</li>
+</ul>
+</li>
+<li><strong>Phantom read</strong>
+<ul>
+<li>T1 repeats a query; T2 inserts/deletes matching rows → T1 sees a different set of rows.</li>
+</ul>
+</li>
+</ol>
+<h3 id="isolation-levels-common">Isolation levels (common)</h3>
+<ol>
+<li><strong>Read Uncommitted</strong>
+<ul>
+<li>allows dirty reads (rarely acceptable)</li>
+</ul>
+</li>
+<li><strong>Read Committed</strong>
+<ul>
+<li>prevents dirty reads; non-repeatable + phantom can occur</li>
+</ul>
+</li>
+<li><strong>Repeatable Read</strong>
+<ul>
+<li>prevents dirty + non-repeatable reads; phantoms may still occur depending on DB</li>
+</ul>
+</li>
+<li><strong>Serializable</strong>
+<ul>
+<li>strongest; behaves as if transactions are sequential</li>
+<li>prevents dirty/non-repeatable/phantoms, but can reduce concurrency or force retries</li>
+</ul>
+</li>
+</ol>
+<h3 id="how-databases-enforce-isolation">How databases enforce isolation</h3>
+<ul>
+<li><strong>Locking (pessimistic concurrency)</strong>
+<ul>
+<li>lock rows/tables; others wait → can cause blocking/deadlocks</li>
+</ul>
+</li>
+<li><strong>MVCC (Multi-Version Concurrency Control)</strong>
+<ul>
+<li>keep multiple row versions; readers see a consistent snapshot; writers create new versions</li>
+</ul>
+</li>
+<li><strong>Snapshot isolation</strong>
+<ul>
+<li>transactions read from a snapshot; reduces contention; full serializable may require extra checks</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="durability">4) Durability</h2>
+<p><strong>Meaning</strong></p>
+<ul>
+<li>After <code>COMMIT</code>, changes must survive crashes/power loss.</li>
+</ul>
+<h3 id="how-databases-ensure-durability">How databases ensure durability</h3>
+<ol>
+<li><strong>WAL</strong>
+<ul>
+<li>commit only after log is safely persisted; recovery uses redo/undo.</li>
+</ul>
+</li>
+<li><strong>Replication / redundancy</strong>
+<ul>
+<li><strong>synchronous</strong> replication can give stronger durability (commit after replica ack)</li>
+<li><strong>asynchronous</strong> replication improves performance but can lose recent writes on primary failure</li>
+</ul>
+</li>
+<li><strong>Backups</strong>
+<ul>
+<li>full + incremental backups, stored off-site, for disaster recovery and human error</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="key-takeaway">Key takeaway</h2>
+<ul>
+<li>ACID is about correctness under failures and concurrency:
+<ul>
+<li><strong>Atomicity</strong>: no partial commits</li>
+<li><strong>Consistency</strong>: constraints always hold</li>
+<li><strong>Isolation</strong>: concurrency doesn’t corrupt results</li>
+<li><strong>Durability</strong>: commits persist</li>
+</ul>
+</li>
+<li>Stronger guarantees typically cost performance/throughput, so systems choose isolation/replication settings based on requirements.</li>
+</ul>
+<h1 id="relational-databases-rdbms-1">Relational Databases (RDBMS)</h1>
+<p>Relational DBs are the default choice for many systems because they combine:</p>
+<ul>
+<li><strong>data integrity</strong> (schema + constraints + foreign keys)</li>
+<li><strong>ACID transactions</strong></li>
+<li><strong>SQL expressiveness</strong> (joins/aggregations)</li>
+<li>a mature ecosystem</li>
+</ul>
+<hr>
+<h2 id="the-relational-model-codd">The Relational Model (Codd)</h2>
+<ul>
+<li>Data is organized into <strong>relations (tables)</strong> with:
+<ul>
+<li><strong>rows</strong> = records</li>
+<li><strong>columns</strong> = attributes</li>
+</ul>
+</li>
+<li>Key insight: separate the <strong>logical model</strong> from physical storage so the DB can optimize execution.</li>
+</ul>
+<h3 id="tables-rows-columns-properties">Tables, rows, columns (properties)</h3>
+<ul>
+<li>Column <strong>types are fixed</strong> and enforced.</li>
+<li><strong>Row order is undefined</strong> unless you <code>ORDER BY</code>.</li>
+<li>Column order doesn’t matter (access by name).</li>
+</ul>
+<hr>
+<h2 id="primary-keys">Primary Keys</h2>
+<ul>
+<li>A <strong>primary key (PK)</strong> uniquely identifies a row and cannot be NULL.</li>
+</ul>
+<p>Common PK choices:</p>
+<ul>
+<li><strong>Auto-increment int</strong>
+<ul>
+<li>pros: compact, fast indexes</li>
+<li>cons: predictable; tricky across distributed writers</li>
+</ul>
+</li>
+<li><strong>UUID</strong>
+<ul>
+<li>pros: globally unique, good for distributed ID generation</li>
+<li>cons: larger; random insertion hurts index locality</li>
+</ul>
+</li>
+<li><strong>Natural key</strong> (email, SSN)
+<ul>
+<li>pros: meaningful</li>
+<li>cons: may change; privacy concerns</li>
+</ul>
+</li>
+<li><strong>Composite key</strong> <code>(user_id, product_id)</code>
+<ul>
+<li>pros: models junction tables naturally</li>
+<li>cons: more complex joins/indexes</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="foreign-keys--relationships">Foreign Keys &amp; Relationships</h2>
+<ul>
+<li>A <strong>foreign key (FK)</strong> references a PK in another table, creating relationships.</li>
+<li>Benefits:
+<ol>
+<li><strong>Referential integrity</strong> (no orphan rows)</li>
+<li><strong>Cascade rules</strong> (<code>CASCADE</code>, <code>RESTRICT</code>, <code>SET NULL</code>)</li>
+</ol>
+</li>
+</ul>
+<h3 id="relationship-types">Relationship types</h3>
+<ul>
+<li><strong>1:1</strong> (Users ↔ UserProfiles)</li>
+<li><strong>1:N</strong> (Users ↔ Orders)</li>
+<li><strong>N:N</strong> via a <strong>junction table</strong> (Students ↔ Courses through Enrollments)</li>
+</ul>
+<hr>
+<h2 id="schema--data-integrity-schema-on-write">Schema &amp; Data Integrity (Schema-on-write)</h2>
+<ul>
+<li>You define structure up front using DDL:</li>
+</ul>
+<pre class=" language-sql"><code class="prism  language-sql"><span class="token keyword">CREATE</span> <span class="token keyword">TABLE</span> users <span class="token punctuation">(</span>
+  id <span class="token keyword">SERIAL</span> <span class="token keyword">PRIMARY</span> <span class="token keyword">KEY</span><span class="token punctuation">,</span>
+  email <span class="token keyword">VARCHAR</span><span class="token punctuation">(</span><span class="token number">255</span><span class="token punctuation">)</span> <span class="token operator">NOT</span> <span class="token boolean">NULL</span> <span class="token keyword">UNIQUE</span><span class="token punctuation">,</span>
+  name <span class="token keyword">VARCHAR</span><span class="token punctuation">(</span><span class="token number">100</span><span class="token punctuation">)</span> <span class="token operator">NOT</span> <span class="token boolean">NULL</span><span class="token punctuation">,</span>
+  created_at <span class="token keyword">TIMESTAMP</span> <span class="token keyword">DEFAULT</span> <span class="token keyword">CURRENT_TIMESTAMP</span>
+<span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<p>Common constraints:</p>
+<ul>
+<li><code>NOT NULL</code>, <code>UNIQUE</code>, <code>PRIMARY KEY</code>, <code>FOREIGN KEY</code>, <code>CHECK</code>, <code>DEFAULT</code></li>
+<li>Writes that violate constraints are rejected → <strong>data quality guaranteed</strong>.</li>
+</ul>
+<h3 id="schema-on-write-vs-schema-on-read">Schema-on-write vs schema-on-read</h3>
+<ul>
+<li><strong>RDBMS</strong> validates on write (predictable queries, strong integrity).</li>
+<li><strong>Many NoSQL</strong> validate on read (flexible, but inconsistent data can accumulate).</li>
+</ul>
+<hr>
+<h2 id="normalization-reduce-redundancy">Normalization (reduce redundancy)</h2>
+<ul>
+<li>Goal: store each fact in one place to avoid:
+<ul>
+<li>update anomalies (same data repeated in many rows)</li>
+<li>delete anomalies (deleting one row removes the only copy of a fact)</li>
+<li>insert anomalies (can’t store entity without related row)</li>
+</ul>
+</li>
+<li>Practical target: often <strong>3NF</strong> (balanced integrity without excessive complexity).</li>
+<li>Trade-off: normalization can increase joins; some systems denormalize for performance.</li>
+</ul>
+<hr>
+<h2 id="acid-transactions-why-rdbms-are-“safe”">ACID Transactions (why RDBMS are “safe”)</h2>
+<ul>
+<li><strong>Atomicity</strong>: all-or-nothing</li>
+<li><strong>Consistency</strong>: constraints preserved</li>
+<li><strong>Isolation</strong>: concurrency behaves predictably (levels: Read Committed, Repeatable Read, Serializable)</li>
+<li><strong>Durability</strong>: commits persist (WAL + replication)</li>
+</ul>
+<hr>
+<h2 id="sql-the-query-language-expressiveness">SQL: The Query Language (expressiveness)</h2>
+<ul>
+<li>SQL is <strong>declarative</strong>: you state <em>what</em> you want; optimizer chooses <em>how</em>.</li>
+</ul>
+<p>Common patterns:</p>
+<ul>
+<li><strong>Joins</strong></li>
+</ul>
+<pre class=" language-sql"><code class="prism  language-sql"><span class="token keyword">SELECT</span> u<span class="token punctuation">.</span>name<span class="token punctuation">,</span> <span class="token function">COUNT</span><span class="token punctuation">(</span>o<span class="token punctuation">.</span>id<span class="token punctuation">)</span>
+<span class="token keyword">FROM</span> users u
+<span class="token keyword">LEFT</span> <span class="token keyword">JOIN</span> orders o <span class="token keyword">ON</span> u<span class="token punctuation">.</span>id <span class="token operator">=</span> o<span class="token punctuation">.</span>user_id
+<span class="token keyword">GROUP</span> <span class="token keyword">BY</span> u<span class="token punctuation">.</span>id<span class="token punctuation">,</span> u<span class="token punctuation">.</span>name<span class="token punctuation">;</span>
+</code></pre>
+<ul>
+<li><strong>Aggregations</strong></li>
+</ul>
+<pre class=" language-sql"><code class="prism  language-sql"><span class="token keyword">SELECT</span> user_id<span class="token punctuation">,</span> <span class="token function">SUM</span><span class="token punctuation">(</span>total<span class="token punctuation">)</span>
+<span class="token keyword">FROM</span> orders
+<span class="token keyword">GROUP</span> <span class="token keyword">BY</span> user_id
+<span class="token keyword">HAVING</span> <span class="token function">SUM</span><span class="token punctuation">(</span>total<span class="token punctuation">)</span> <span class="token operator">&gt;</span> <span class="token number">1000</span><span class="token punctuation">;</span>
+</code></pre>
+<ul>
+<li><strong>Subqueries</strong></li>
+</ul>
+<pre class=" language-sql"><code class="prism  language-sql"><span class="token keyword">SELECT</span> <span class="token operator">*</span> <span class="token keyword">FROM</span> users
+<span class="token keyword">WHERE</span> id <span class="token operator">IN</span> <span class="token punctuation">(</span><span class="token keyword">SELECT</span> user_id <span class="token keyword">FROM</span> orders <span class="token keyword">WHERE</span> total <span class="token operator">&gt;</span> <span class="token number">100</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+</code></pre>
+<ul>
+<li><strong>Window functions</strong></li>
+</ul>
+<pre class=" language-sql"><code class="prism  language-sql"><span class="token keyword">SELECT</span> user_id<span class="token punctuation">,</span> total<span class="token punctuation">,</span>
+  <span class="token function">SUM</span><span class="token punctuation">(</span>total<span class="token punctuation">)</span> <span class="token keyword">OVER</span> <span class="token punctuation">(</span><span class="token keyword">PARTITION</span> <span class="token keyword">BY</span> user_id <span class="token keyword">ORDER</span> <span class="token keyword">BY</span> created_at<span class="token punctuation">)</span> <span class="token keyword">AS</span> running_total
+<span class="token keyword">FROM</span> orders<span class="token punctuation">;</span>
+</code></pre>
+<h3 id="query-optimizer">Query optimizer</h3>
+<ul>
+<li>Uses stats + indexes to pick an execution plan (scan vs index, join strategy).</li>
+<li>You inspect plans with <code>EXPLAIN ANALYZE</code>.</li>
+</ul>
+<hr>
+<h2 id="scaling-relational-databases">Scaling Relational Databases</h2>
+<h3 id="vertical-scaling-scale-up">1) Vertical scaling (scale up)</h3>
+<ul>
+<li>simplest: more CPU/RAM/IOPS</li>
+<li>limits + nonlinear cost curve</li>
+</ul>
+<h3 id="read-replicas-read-scaling">2) Read replicas (read scaling)</h3>
+<ul>
+<li>primary handles writes; replicas serve reads</li>
+<li>trade-offs:
+<ul>
+<li><strong>replication lag</strong> (stale reads)</li>
+<li>failover complexity</li>
+<li>writes still bottlenecked at primary</li>
+</ul>
+</li>
+</ul>
+<h3 id="sharding-true-horizontal-scaling">3) Sharding (true horizontal scaling)</h3>
+<ul>
+<li>split data across shards by a shard key (e.g., user_id ranges/hash)</li>
+<li>benefits: scales reads <strong>and</strong> writes</li>
+<li>costs:
+<ul>
+<li>cross-shard joins are expensive</li>
+<li>cross-shard transactions require distributed protocols (2PC) or redesign</li>
+<li>rebalancing shards is hard</li>
+<li>more application/routing complexity</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="popular-relational-databases-quick-positioning">Popular Relational Databases (quick positioning)</h2>
+<ul>
+<li><strong>PostgreSQL</strong>
+<ul>
+<li>advanced features, extensibility, strong JSONB support, MVCC, PostGIS</li>
+</ul>
+</li>
+<li><strong>MySQL</strong>
+<ul>
+<li>very common in web apps, strong replication ecosystem, operational simplicity</li>
+</ul>
+</li>
+<li><strong>SQL Server</strong>
+<ul>
+<li>enterprise tooling, HA/DR integrations, strong Microsoft ecosystem fit</li>
+</ul>
+</li>
+<li><strong>Oracle</strong>
+<ul>
+<li>large enterprise/regulated environments, powerful but expensive/complex</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="when-to-choose-relational">When to choose relational</h2>
+<p>Choose RDBMS when:</p>
+<ul>
+<li>relationships + joins matter</li>
+<li>you need <strong>ACID</strong> (payments, inventory, bookings)</li>
+<li>data integrity and constraints are critical</li>
+<li>you need complex ad-hoc queries/analytics</li>
+<li>your scale is manageable with vertical scaling + replicas (and you’re not ready for sharding costs)</li>
+</ul>
+<p>Consider alternatives when:</p>
+<ul>
+<li>schema changes constantly and migrations hurt velocity</li>
+<li>data is deeply hierarchical (document model fits better)</li>
+<li>extremely high write throughput or multi-region always-on is required</li>
+<li>relationship traversals are the main query (graph DB)</li>
+<li>key-lookups dominate (key-value store)</li>
+</ul>
+<hr>
+<h2 id="summary-why-they-endure">Summary (why they endure)</h2>
+<p>Relational DBs remain the backbone because they uniquely combine:</p>
+<ul>
+<li><strong>relational modeling + constraints</strong></li>
+<li><strong>ACID</strong></li>
+<li><strong>SQL + optimizer</strong></li>
+<li>mature tooling and operational knowledge</li>
+</ul>
+<h1 id="document-databases-1">Document Databases</h1>
+<p>Document DBs emerged to avoid common relational pain points:</p>
+<ul>
+<li><strong>Rigid schema</strong> (migrations for every change)</li>
+<li><strong>Join-heavy reads</strong> for hierarchical/nested data<br>
+Instead of tables, they store <strong>documents</strong> (usually JSON/BSON) that can be <strong>nested</strong> and <strong>self-contained</strong>.</li>
+</ul>
+<hr>
+<h2 id="the-document-model">The Document Model</h2>
+<ul>
+<li>Data is stored as <strong>documents</strong>: self-describing structures with fields, nested objects, and arrays.</li>
+</ul>
+<p>Example (blog post):</p>
+<pre class=" language-json"><code class="prism  language-json"><span class="token punctuation">{</span>
+  <span class="token string">"_id"</span><span class="token punctuation">:</span> <span class="token string">"post_12345"</span><span class="token punctuation">,</span>
+  <span class="token string">"title"</span><span class="token punctuation">:</span> <span class="token string">"Understanding Document Databases"</span><span class="token punctuation">,</span>
+  <span class="token string">"author"</span><span class="token punctuation">:</span> <span class="token punctuation">{</span> <span class="token string">"id"</span><span class="token punctuation">:</span> <span class="token string">"user_789"</span><span class="token punctuation">,</span> <span class="token string">"name"</span><span class="token punctuation">:</span> <span class="token string">"Alice Chen"</span> <span class="token punctuation">}</span><span class="token punctuation">,</span>
+  <span class="token string">"tags"</span><span class="token punctuation">:</span> <span class="token punctuation">[</span><span class="token string">"databases"</span><span class="token punctuation">,</span> <span class="token string">"nosql"</span><span class="token punctuation">]</span><span class="token punctuation">,</span>
+  <span class="token string">"comments"</span><span class="token punctuation">:</span> <span class="token punctuation">[</span>
+    <span class="token punctuation">{</span> <span class="token string">"user"</span><span class="token punctuation">:</span> <span class="token string">"Bob"</span><span class="token punctuation">,</span> <span class="token string">"text"</span><span class="token punctuation">:</span> <span class="token string">"Great!"</span><span class="token punctuation">,</span> <span class="token string">"created_at"</span><span class="token punctuation">:</span> <span class="token string">"..."</span> <span class="token punctuation">}</span>
+  <span class="token punctuation">]</span><span class="token punctuation">,</span>
+  <span class="token string">"stats"</span><span class="token punctuation">:</span> <span class="token punctuation">{</span> <span class="token string">"views"</span><span class="token punctuation">:</span> <span class="token number">1523</span><span class="token punctuation">,</span> <span class="token string">"likes"</span><span class="token punctuation">:</span> <span class="token number">47</span> <span class="token punctuation">}</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="collections">Collections</h3>
+<ul>
+<li><strong>Collection</strong> ≈ table, but usually <strong>no enforced schema</strong>.</li>
+<li>Mapping:
+<ul>
+<li>table → collection</li>
+<li>row → document</li>
+<li>column → field</li>
+</ul>
+</li>
+</ul>
+<h3 id="document-ids">Document IDs</h3>
+<ul>
+<li>Every document has a unique <code>_id</code>.</li>
+<li>MongoDB default: <strong>ObjectId</strong> (12 bytes: timestamp + randomness + counter), roughly time-ordered.</li>
+<li>You can also use UUIDs/natural keys.</li>
+</ul>
+<hr>
+<h2 id="embedding-vs-referencing-most-important-design-choice">Embedding vs Referencing (most important design choice)</h2>
+<h3 id="embedding-store-related-data-inside-the-document">Embedding (store related data inside the document)</h3>
+<p>Example: order embeds customer snapshot + item details.<br>
+<strong>Pros</strong></p>
+<ul>
+<li><strong>Single read</strong> for common views (no joins)</li>
+<li><strong>Atomic updates</strong> within a document</li>
+<li>Good locality/performance for “read everything together”</li>
+</ul>
+<p><strong>Cons</strong></p>
+<ul>
+<li><strong>Duplication</strong> (same customer/address repeated)</li>
+<li><strong>Update anomalies</strong> (change must be applied everywhere)</li>
+<li><strong>Document size limits</strong> (MongoDB ~16MB)</li>
+<li><strong>Unbounded arrays</strong> (e.g., infinite comments) hurt performance</li>
+</ul>
+<h3 id="referencing-store-ids-and-fetch-separately">Referencing (store IDs and fetch separately)</h3>
+<p>Order stores <code>customer_id</code> and product IDs.<br>
+<strong>Pros</strong></p>
+<ul>
+<li>No duplication, smaller documents</li>
+<li>Easy authoritative updates</li>
+</ul>
+<p><strong>Cons</strong></p>
+<ul>
+<li>Multiple queries (app-level joins)</li>
+<li>Dangling references need handling</li>
+</ul>
+<h3 id="rule-of-thumb">Rule of thumb</h3>
+<ul>
+<li><strong>Embed</strong> when: always accessed together, one-to-one/one-to-few, bounded size, rarely updated.</li>
+<li><strong>Reference</strong> when: large/unbounded, frequently updated, accessed independently, many-to-many.</li>
+</ul>
+<hr>
+<h2 id="query-capabilities">Query Capabilities</h2>
+<p>Document DBs query fields using DB-specific query APIs (MongoDB style):</p>
+<ul>
+<li>Filter nested fields:</li>
+</ul>
+<pre class=" language-js"><code class="prism  language-js">db<span class="token punctuation">.</span>posts<span class="token punctuation">.</span><span class="token function">find</span><span class="token punctuation">(</span><span class="token punctuation">{</span> <span class="token string">"author.id"</span><span class="token punctuation">:</span> <span class="token string">"user_789"</span> <span class="token punctuation">}</span><span class="token punctuation">)</span>
+</code></pre>
+<ul>
+<li>Range queries:</li>
+</ul>
+<pre class=" language-js"><code class="prism  language-js">db<span class="token punctuation">.</span>posts<span class="token punctuation">.</span><span class="token function">find</span><span class="token punctuation">(</span><span class="token punctuation">{</span> <span class="token string">"stats.views"</span><span class="token punctuation">:</span> <span class="token punctuation">{</span> $gt<span class="token punctuation">:</span> <span class="token number">1000</span> <span class="token punctuation">}</span> <span class="token punctuation">}</span><span class="token punctuation">)</span>
+</code></pre>
+<ul>
+<li>Arrays:</li>
+</ul>
+<pre class=" language-js"><code class="prism  language-js">db<span class="token punctuation">.</span>posts<span class="token punctuation">.</span><span class="token function">find</span><span class="token punctuation">(</span><span class="token punctuation">{</span> tags<span class="token punctuation">:</span> <span class="token punctuation">{</span> $all<span class="token punctuation">:</span> <span class="token punctuation">[</span><span class="token string">"databases"</span><span class="token punctuation">,</span> <span class="token string">"nosql"</span><span class="token punctuation">]</span> <span class="token punctuation">}</span> <span class="token punctuation">}</span><span class="token punctuation">)</span>
+db<span class="token punctuation">.</span>posts<span class="token punctuation">.</span><span class="token function">find</span><span class="token punctuation">(</span><span class="token punctuation">{</span> <span class="token string">"comments.user"</span><span class="token punctuation">:</span> <span class="token string">"Bob Smith"</span> <span class="token punctuation">}</span><span class="token punctuation">)</span>
+</code></pre>
+<h3 id="projection">Projection</h3>
+<p>Return only some fields:</p>
+<pre class=" language-js"><code class="prism  language-js">db<span class="token punctuation">.</span>posts<span class="token punctuation">.</span><span class="token function">find</span><span class="token punctuation">(</span><span class="token punctuation">{</span> <span class="token string">"author.id"</span><span class="token punctuation">:</span> <span class="token string">"user_789"</span> <span class="token punctuation">}</span><span class="token punctuation">,</span> <span class="token punctuation">{</span> title<span class="token punctuation">:</span> <span class="token number">1</span><span class="token punctuation">,</span> <span class="token string">"author.name"</span><span class="token punctuation">:</span> <span class="token number">1</span><span class="token punctuation">,</span> _id<span class="token punctuation">:</span> <span class="token number">0</span> <span class="token punctuation">}</span><span class="token punctuation">)</span>
+</code></pre>
+<h3 id="aggregation-pipeline-mongodb">Aggregation pipeline (MongoDB)</h3>
+<p>Used for multi-stage transforms (filter → group → sort → limit):</p>
+<pre class=" language-js"><code class="prism  language-js">db<span class="token punctuation">.</span>orders<span class="token punctuation">.</span><span class="token function">aggregate</span><span class="token punctuation">(</span><span class="token punctuation">[</span>
+  <span class="token punctuation">{</span> $match<span class="token punctuation">:</span> <span class="token punctuation">{</span> created_at<span class="token punctuation">:</span> <span class="token punctuation">{</span> $gte<span class="token punctuation">:</span> <span class="token function">ISODate</span><span class="token punctuation">(</span><span class="token string">"2024-01-01"</span><span class="token punctuation">)</span> <span class="token punctuation">}</span> <span class="token punctuation">}</span> <span class="token punctuation">}</span><span class="token punctuation">,</span>
+  <span class="token punctuation">{</span> $group<span class="token punctuation">:</span> <span class="token punctuation">{</span> _id<span class="token punctuation">:</span> <span class="token string">"$customer_id"</span><span class="token punctuation">,</span> total_spent<span class="token punctuation">:</span> <span class="token punctuation">{</span> $sum<span class="token punctuation">:</span> <span class="token string">"$total"</span> <span class="token punctuation">}</span><span class="token punctuation">,</span> order_count<span class="token punctuation">:</span> <span class="token punctuation">{</span> $sum<span class="token punctuation">:</span> <span class="token number">1</span> <span class="token punctuation">}</span> <span class="token punctuation">}</span> <span class="token punctuation">}</span><span class="token punctuation">,</span>
+  <span class="token punctuation">{</span> $sort<span class="token punctuation">:</span> <span class="token punctuation">{</span> total_spent<span class="token punctuation">:</span> <span class="token operator">-</span><span class="token number">1</span> <span class="token punctuation">}</span> <span class="token punctuation">}</span><span class="token punctuation">,</span>
+  <span class="token punctuation">{</span> $limit<span class="token punctuation">:</span> <span class="token number">10</span> <span class="token punctuation">}</span>
+<span class="token punctuation">]</span><span class="token punctuation">)</span>
+</code></pre>
+<h3 id="limitations-vs-sql">Limitations vs SQL</h3>
+<ul>
+<li>Joins are not “native-first” (Mongo has <code>$lookup</code>, but it’s generally less central/efficient than SQL joins).</li>
+<li>Best performance is within a <strong>single document</strong>; cross-document operations cost more.</li>
+</ul>
+<hr>
+<h2 id="indexing">Indexing</h2>
+<p>Indexes prevent full collection scans.</p>
+<p>Common index types:</p>
+<ul>
+<li>Single-field, compound</li>
+<li>Multikey (arrays)</li>
+<li>Text, geospatial</li>
+<li>Hashed (often for shard distribution)</li>
+<li>TTL indexes (auto-expire docs)</li>
+</ul>
+<p>Trade-offs:</p>
+<ul>
+<li>Faster reads, <strong>slower writes</strong> (indexes must be updated)</li>
+<li>Keep important indexes in RAM; huge indexes spilling to disk hurt performance.</li>
+<li>Compound index field order matters (equality → sort → range is a common heuristic).</li>
+</ul>
+<hr>
+<h2 id="schema-validation-optional-guardrails">Schema Validation (optional guardrails)</h2>
+<p>Although “schemaless”, many document DBs support <strong>optional validation</strong> (e.g., JSON schema in MongoDB).</p>
+<ul>
+<li>Lets you keep flexibility while preventing totally invalid documents.</li>
+<li>Can be strict (reject) or warn (log).</li>
+</ul>
+<hr>
+<h2 id="transactions">Transactions</h2>
+<ul>
+<li>Historically: atomicity mainly <strong>per document</strong>.</li>
+<li>Modern systems (e.g., MongoDB) support <strong>multi-document transactions</strong>, but:
+<ul>
+<li>more overhead (coordination/locking)</li>
+<li>best practice: model so most critical operations fit in one document; use multi-doc transactions when necessary.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="scaling-document-databases-sharding">Scaling Document Databases (sharding)</h2>
+<p>Typical Mongo-style sharding:</p>
+<ul>
+<li><strong>Shards</strong> hold subsets of data (often replica sets)</li>
+<li><strong>Config servers</strong> store metadata/chunk mappings</li>
+<li><strong>Routers (mongos)</strong> route queries to the right shard(s)</li>
+</ul>
+<h3 id="shard-key-selection-is-critical">Shard key selection is critical</h3>
+<p>Good shard key:</p>
+<ul>
+<li>high cardinality</li>
+<li>even distribution</li>
+<li>not monotonically increasing</li>
+<li>matches common query patterns (to enable targeted routing)</li>
+</ul>
+<p>Bad shard key:</p>
+<ul>
+<li>low-cardinality fields (<code>status</code>)</li>
+<li>monotonic timestamps (<code>created_at</code> alone)</li>
+<li>fields rarely used in queries (forces scatter-gather)</li>
+</ul>
+<h3 id="targeted-vs-scatter-gather">Targeted vs scatter-gather</h3>
+<ul>
+<li>If query includes shard key → <strong>targeted</strong> (fast).</li>
+<li>Otherwise → <strong>scatter-gather</strong> across shards (expensive as cluster grows).</li>
+</ul>
+<hr>
+<h2 id="popular-document-databases-quick">Popular document databases (quick)</h2>
+<ul>
+<li><strong>MongoDB</strong>: most common; aggregation pipeline, indexes, sharding, change streams, transactions.</li>
+<li><strong>Amazon DocumentDB</strong>: managed Mongo-compatible (with compatibility limits).</li>
+<li><strong>Firestore</strong>: serverless, real-time listeners, offline-first (mobile/web).</li>
+<li><strong>CouchDB</strong>: offline-first, multi-master replication, conflict handling.</li>
+</ul>
+<hr>
+<h2 id="when-to-choose-document-databases">When to choose document databases</h2>
+<p>Choose when:</p>
+<ul>
+<li>data is naturally <strong>hierarchical/nested</strong></li>
+<li>schema changes frequently (product iteration)</li>
+<li>you want <strong>developer velocity</strong> (store objects close to app shape)</li>
+<li>denormalized read patterns dominate</li>
+<li>you need horizontal scaling via sharding</li>
+</ul>
+<p>Avoid/consider alternatives when:</p>
+<ul>
+<li>heavy multi-entity joins/relationships dominate (relational/graph may fit better)</li>
+<li>strict integrity constraints must be enforced by DB by default (RDBMS)</li>
+<li>transaction-heavy correctness workloads dominate (RDBMS often best)</li>
+</ul>
+<hr>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Document DBs store JSON-like documents with flexible structure.</li>
+<li>Biggest design choice: <strong>embed vs reference</strong> (optimize for access patterns and bounded growth).</li>
+<li>Powerful field/array queries + aggregation pipelines, but cross-collection joins are not the primary strength.</li>
+<li>Designed to scale horizontally, but shard key choice determines whether your system stays fast.</li>
+</ul>
+<h1 id="key-value-stores-1">Key-Value Stores</h1>
+<p>Key-value (KV) stores are the simplest database category: <strong>store a value under a key, retrieve it by key</strong>.<br>
+Because they do less (no joins, minimal query engine), they can be extremely fast—often <strong>sub-millisecond</strong> for reads/writes in memory (e.g., Redis).</p>
+<hr>
+<h2 id="the-key-value-model">The Key-Value Model</h2>
+<p>Think of a KV store as a persistent/distributed <strong>hash map</strong>:</p>
+<ul>
+<li><strong>Key</strong>: unique identifier (usually a string)</li>
+<li><strong>Value</strong>: arbitrary data (string, JSON blob, binary, or richer types depending on system)</li>
+</ul>
+<p>Example keys:</p>
+<ul>
+<li><code>user:1001:profile</code></li>
+<li><code>session:abc123</code></li>
+<li><code>rate:api:192.168.1.1</code></li>
+<li><code>cart:user:1001</code></li>
+</ul>
+<h3 id="core-operations-typical">Core operations (typical)</h3>
+<ul>
+<li><code>GET key</code> → retrieve</li>
+<li><code>SET key value</code> → store</li>
+<li><code>DELETE key</code> → remove</li>
+<li><code>EXISTS key</code> → presence check</li>
+</ul>
+<p>Common extended ops:</p>
+<ul>
+<li><code>SETNX</code> (set if not exists) — useful for locks</li>
+<li><code>SETEX</code> (set with TTL) — great for sessions/caches</li>
+<li><code>MGET/MSET</code> — multi-key batching</li>
+<li><code>INCR/DECR</code> — atomic counters (rate limiting, metrics)</li>
+</ul>
+<hr>
+<h2 id="what-makes-key-value-stores-fast">What makes key-value stores fast?</h2>
+<ul>
+<li><strong>Direct access</strong>: key hashes directly to location (minimal query planning).</li>
+<li><strong>In-memory</strong> (Redis/Memcached): RAM access is much faster than disk.</li>
+<li><strong>Values are opaque</strong> (often): no schema validation, no relational constraints.</li>
+<li><strong>Single-key ops</strong> avoid heavy coordination/locking in many designs.</li>
+</ul>
+<hr>
+<h2 id="key-design-best-practices-important-in-practice">Key design best practices (important in practice)</h2>
+<p>Keys are your <em>only</em> access path, so design them well:</p>
+<ul>
+<li>Use <strong>prefixes</strong> for organization: <code>user:</code>, <code>session:</code>, <code>cart:</code>, <code>rate:</code></li>
+<li>Keep keys <strong>short</strong> (key bytes add up at millions of keys)</li>
+<li>Be consistent with separators (<code>:</code> is common)</li>
+<li>Avoid exotic characters (tooling compatibility)</li>
+</ul>
+<hr>
+<h2 id="common-use-cases-where-kv-shines">Common use cases (where KV shines)</h2>
+<h3 id="caching-most-common">1) Caching (most common)</h3>
+<ul>
+<li>Place KV in front of DB (cache-aside).</li>
+<li>Benefits: huge DB QPS reduction, fast hits, protects DB from spikes.</li>
+</ul>
+<h3 id="session-storage">2) Session storage</h3>
+<ul>
+<li>Session ID → session object + TTL.</li>
+<li>Perfect fit: always accessed by known key, high frequency, natural expiration.</li>
+</ul>
+<h3 id="rate-limiting">3) Rate limiting</h3>
+<ul>
+<li>Use atomic counters + TTL windows:
+<ul>
+<li><code>rate:user:1001:minute</code> = count, TTL 60s</li>
+</ul>
+</li>
+<li>KV stores support atomic increments (<code>INCR</code>) cheaply.</li>
+</ul>
+<h3 id="real-time-leaderboards">4) Real-time leaderboards</h3>
+<ul>
+<li>Redis sorted sets maintain <code>(member, score)</code> with efficient top-N queries.</li>
+</ul>
+<h3 id="shopping-carts">5) Shopping carts</h3>
+<ul>
+<li>Temporary, per-user, frequently modified; TTL cleanup fits naturally.</li>
+</ul>
+<h3 id="pubsub-some-kv-stores">6) Pub/Sub (some KV stores)</h3>
+<ul>
+<li>Redis Pub/Sub can push ephemeral notifications (no persistence).</li>
+</ul>
+<hr>
+<h2 id="redis-deep-dive-why-redis-is-special">Redis deep dive (why Redis is special)</h2>
+<p>Redis is often called a <strong>data structure server</strong> (not just simple KV).</p>
+<h3 id="common-data-types">Common data types</h3>
+<ul>
+<li><strong>String</strong>: caching, counters</li>
+<li><strong>List</strong>: queues, timelines</li>
+<li><strong>Set</strong>: unique membership (tags, unique visitors)</li>
+<li><strong>Sorted Set</strong>: leaderboards, priority queues</li>
+<li><strong>Hash</strong>: object-like storage (field/value)</li>
+<li><strong>Stream</strong>: append-only log (eventing, consumer groups)</li>
+</ul>
+<h3 id="ttl--expiration">TTL / expiration</h3>
+<p>TTL is central for:</p>
+<ul>
+<li>cache freshness</li>
+<li>session expiry</li>
+<li>rate limit windows</li>
+<li>automatic cleanup of temporary data</li>
+</ul>
+<h3 id="transactions--atomicity-notes">Transactions / atomicity notes</h3>
+<ul>
+<li><code>MULTI/EXEC</code> batches commands atomically <em>as a group</em>, but no rollback semantics.</li>
+<li>For strong atomic read-modify-write logic, Redis <strong>Lua scripts</strong> are commonly used.</li>
+</ul>
+<hr>
+<h2 id="in-memory-vs-persistent-key-value-stores">In-memory vs persistent key-value stores</h2>
+<h3 id="in-memory-redis-memcached">In-memory (Redis, Memcached)</h3>
+<ul>
+<li><strong>Very fast</strong> (&lt;1ms typical)</li>
+<li>Capacity limited by RAM</li>
+<li>Durability:
+<ul>
+<li>Memcached: none</li>
+<li>Redis: optional persistence (RDB snapshots / AOF log / both)</li>
+</ul>
+</li>
+</ul>
+<h3 id="persistentdistributed-dynamodb-etcd">Persistent/distributed (DynamoDB, etcd)</h3>
+<ul>
+<li>Disk + replication, usually <strong>low single-digit ms</strong></li>
+<li>Designed as primary durable stores</li>
+<li>etcd focuses on small config/coordination data with strong consistency (Raft)</li>
+</ul>
+<hr>
+<h2 id="distributed-key-value-stores-scaling-out">Distributed key-value stores (scaling out)</h2>
+<h3 id="redis-cluster-sharding">Redis Cluster (sharding)</h3>
+<ul>
+<li>Keyspace split into <strong>hash slots</strong> (e.g., 16,384)</li>
+<li>Each master owns a slot range; replicas provide redundancy</li>
+<li>Limitation: multi-key ops require keys in same slot (hash tags like <code>{user:1001}:profile</code>)</li>
+</ul>
+<h3 id="dynamodb">DynamoDB</h3>
+<ul>
+<li>Managed KV/document store</li>
+<li>Partition key (+ optional sort key), automatic scaling, global tables</li>
+<li>Strongly consistent reads available (often at extra cost/latency)</li>
+</ul>
+<h3 id="etcd">etcd</h3>
+<ul>
+<li>Strong consistency via <strong>Raft</strong></li>
+<li>Used by Kubernetes as the source of cluster state</li>
+<li>Not meant for large objects/huge datasets</li>
+</ul>
+<hr>
+<h2 id="key-value-store-patterns">Key-value store patterns</h2>
+<ul>
+<li><strong>Cache-aside</strong>: app loads on miss, writes to cache with TTL.</li>
+<li><strong>Write-through</strong>: update DB + cache together (strong read-after-write).</li>
+<li><strong>Write-behind</strong>: write cache first, persist later (fast writes, riskier).</li>
+<li><strong>Distributed locking</strong>: <code>SET lock:key value NX EX 30</code> + safe release pattern.</li>
+</ul>
+<hr>
+<h2 id="when-to-choose-key-value-stores">When to choose key-value stores</h2>
+<p>Choose KV when:</p>
+<ul>
+<li>you always know the key</li>
+<li>you need <strong>very low latency</strong></li>
+<li>data is simple and doesn’t need joins/complex queries</li>
+<li>caching/sessions/rate limits/temporary state are key needs</li>
+</ul>
+<p>Avoid KV when:</p>
+<ul>
+<li>you need to query by value (“users in California”)</li>
+<li>relationships and joins are central</li>
+<li>heavy aggregations across many items are frequent</li>
+<li>the data must be durably correct as primary storage (unless using a durable KV like DynamoDB/etcd)</li>
+</ul>
+<hr>
+<h2 id="summary-1">Summary</h2>
+<ul>
+<li>Key-value stores trade query flexibility for <strong>speed and simplicity</strong>.</li>
+<li>They excel at caching, sessions, counters, leaderboards, and temporary per-user state.</li>
+<li>Redis extends the model with powerful data structures, TTLs, and atomic primitives—making it a common building block in real systems.</li>
+</ul>
+<h1 id="bloom-filters">Bloom Filters</h1>
+<p>A <strong>Bloom Filter</strong> is a <strong>probabilistic</strong> data structure for set membership:</p>
+<ul>
+<li>✅ answers: “is this element <strong>definitely not</strong> in the set?”</li>
+<li>✅ answers: “is this element <strong>maybe</strong> in the set?”</li>
+<li>❌ cannot guarantee a definite “yes” (because of <strong>false positives</strong>)</li>
+<li>Goal: <strong>very memory-efficient</strong> and <strong>fast</strong> membership checks at large scale.</li>
+</ul>
+<hr>
+<h2 id="what-is-a-bloom-filter">1) What is a Bloom Filter?</h2>
+<p>A Bloom filter represents a set using:</p>
+<ul>
+<li>a <strong>bit array</strong> of size <strong>m</strong> (all zeros initially)</li>
+<li><strong>k</strong> hash functions</li>
+</ul>
+<p><strong>Key property</strong></p>
+<ul>
+<li>If it says “not present” → it’s correct (<strong>no false negatives</strong>).</li>
+<li>If it says “present” → it might be wrong (<strong>false positive possible</strong>).</li>
+</ul>
+<hr>
+<h2 id="how-does-it-work">2) How does it work?</h2>
+<h3 id="initialization">Initialization</h3>
+<ul>
+<li>Create bit array <code>bits[0..m-1] = 0</code></li>
+<li>Choose <code>k</code> independent-ish hash functions <code>h1..hk</code></li>
+</ul>
+<h3 id="insert-an-element-x">Insert an element <code>x</code></h3>
+<ol>
+<li>Compute <code>h1(x) ... hk(x)</code></li>
+<li>Map each hash to an index: <code>idx = hi(x) mod m</code></li>
+<li>Set those bits to 1:
+<ul>
+<li><code>bits[idx1] = 1, bits[idx2] = 1, ...</code></li>
+</ul>
+</li>
+</ol>
+<h3 id="check-membership-of-x">Check membership of <code>x</code></h3>
+<ol>
+<li>Compute the same <code>k</code> indexes.</li>
+<li>If <strong>any</strong> bit is 0 → <code>x</code> is <strong>definitely not</strong> in the set.</li>
+<li>If <strong>all</strong> bits are 1 → <code>x</code> is <strong>probably</strong> in the set (could be false positive).</li>
+</ol>
+<p>Why false positives happen:</p>
+<ul>
+<li>different elements can set the same bits (collisions), so an unseen element may “look present”.</li>
+</ul>
+<hr>
+<h2 id="example-url-checking-web-crawler">3) Example: URL checking (web crawler)</h2>
+<p>Use case: “Have I visited this URL already?”</p>
+<ul>
+<li>Storing every URL in a hash set can be huge.</li>
+<li>Bloom filter gives a cheap check:
+<ul>
+<li>if “definitely not visited” → crawl it</li>
+<li>if “maybe visited” → do a slower exact check (or skip, depending on tolerance)</li>
+</ul>
+</li>
+</ul>
+<p>Tiny illustration (m=10, k=2):</p>
+<ul>
+<li>add <code>example.com</code> → set bits at (3,7)</li>
+<li>add <code>algomaster.io</code> → set bits at (1,4)</li>
+<li>check <code>nonexistent.com</code> → bits at (2,5) include a 0 → definitely not present</li>
+</ul>
+<hr>
+<h2 id="implementation-idea-conceptual-ignoring-code">4) Implementation idea (conceptual, ignoring code)</h2>
+<ul>
+<li>Store bit array efficiently (BitSet/bitmap).</li>
+<li>Use k hashes derived from one strong hash (common trick) to avoid implementing many hashes.</li>
+<li>Operations are O(k) time and very fast.</li>
+</ul>
+<hr>
+<h2 id="real-world-applications">5) Real-world applications</h2>
+<ol>
+<li><strong>Web caching</strong>
+<ul>
+<li>“Is this URL probably in cache?”<br>
+If no → skip expensive cache lookup and go to origin/DB.</li>
+</ul>
+</li>
+<li><strong>Spam filtering</strong>
+<ul>
+<li>Store hashed spam senders; fast “maybe spam?” screening.</li>
+</ul>
+</li>
+<li><strong>Databases/storage engines</strong>
+<ul>
+<li>Avoid disk lookups for keys that are definitely absent<br>
+(commonly used in LSM-tree based systems).</li>
+</ul>
+</li>
+<li><strong>Recommendation systems</strong>
+<ul>
+<li>Avoid recommending content already consumed (“maybe already seen?”).</li>
+</ul>
+</li>
+<li><strong>Social networks</strong>
+<ul>
+<li>Avoid recommending people already connected (“maybe already friends?”).</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="limitations">6) Limitations</h2>
+<ol>
+<li><strong>False positives</strong>
+<ul>
+<li>Can’t eliminate them completely; you can only reduce probability by tuning m and k.</li>
+</ul>
+</li>
+<li><strong>No deletions (standard Bloom filter)</strong>
+<ul>
+<li>Once bits are set, you can’t safely unset them (might break other entries).</li>
+<li>Variant: <strong>Counting Bloom Filter</strong> (uses counters) enables deletion but uses more memory.</li>
+</ul>
+</li>
+<li><strong>Only membership queries</strong>
+<ul>
+<li>Doesn’t store values, can’t list contents, can’t do range queries.</li>
+</ul>
+</li>
+<li><strong>Not exact</strong>
+<ul>
+<li>If you need “definitely yes/no”, use hash set / tree / DB index.</li>
+</ul>
+</li>
+<li><strong>Degrades when overfilled</strong>
+<ul>
+<li>As more elements are inserted, more bits become 1 → false positives rise.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="conclusion">7) Conclusion</h2>
+<p>Bloom filters are ideal when:</p>
+<ul>
+<li>you need <strong>very fast membership checks</strong></li>
+<li>memory is tight</li>
+<li>“probably present” is acceptable, and you can tolerate or verify false positives</li>
+</ul>
+<p>They’re commonly used as a <strong>front filter</strong> to prevent expensive work (DB reads, disk seeks, cache lookups) for items that are definitely not present.</p>
+<h1 id="b-trees-and-b-trees-with-b-tree-logic-explained">B-Trees and B+ Trees (with B-Tree logic explained)</h1>
+<h2 id="why-we-need-b-trees">1) Why we need B-Trees</h2>
+<p>Databases store data on disk/SSD in <strong>fixed-size blocks/pages</strong> (commonly 4KB–16KB). The expensive operation is not CPU comparisons; it’s <strong>I/O</strong> (reading pages).</p>
+<p>A normal binary search tree is bad for disk because:</p>
+<ul>
+<li>it’s tall (many pointer hops) → many page reads</li>
+<li>nodes are small and scattered → poor locality</li>
+</ul>
+<p><strong>B-Trees</strong> solve this by:</p>
+<ul>
+<li>keeping the tree <strong>shallow</strong> (high branching factor)</li>
+<li>storing <strong>many keys per node</strong> (one node ≈ one disk page)</li>
+<li>ensuring operations take <strong>O(logₘ N)</strong> page reads (m = fanout), which is small in practice</li>
+</ul>
+<hr>
+<h2 id="introduction-to-b-trees-core-idea">2) Introduction to B-Trees (core idea)</h2>
+<p>A <strong>B-Tree</strong> is a balanced multi-way search tree optimized for block storage.</p>
+<h3 id="key-properties-intuitive">Key properties (intuitive)</h3>
+<ul>
+<li>A node stores <strong>multiple sorted keys</strong>: <code>k1 &lt; k2 &lt; ... &lt; kt</code></li>
+<li>A node has <strong>children pointers</strong> that represent key ranges:
+<ul>
+<li>keys in child0 are <code>&lt; k1</code></li>
+<li>keys in child1 are between <code>k1</code> and <code>k2</code></li>
+<li>…</li>
+<li>keys in child_t are <code>&gt; kt</code></li>
+</ul>
+</li>
+<li>All leaves are at the <strong>same depth</strong> → always balanced.</li>
+</ul>
+<h3 id="“order”--“minimum-degree”-what-the-constraints-mean">“Order” / “minimum degree” (what the constraints mean)</h3>
+<p>Different textbooks define order differently; the common DB/CLRS definition uses <strong>minimum degree</strong> <code>t</code>:</p>
+<ul>
+<li>each non-root node has between <strong>t-1 and 2t-1 keys</strong></li>
+<li>each internal node has between <strong>t and 2t children</strong></li>
+<li>root is special (can have fewer)</li>
+</ul>
+<p>The <em>point</em> of these constraints:</p>
+<ul>
+<li>nodes are never too empty (keeps height low)</li>
+<li>nodes never overflow beyond what a page can hold</li>
+</ul>
+<hr>
+<h2 id="visualizing-a-b-tree-how-search-ranges-work">Visualizing a B-Tree (how search ranges work)</h2>
+<p>Example node:</p>
+<pre><code>[ 10 | 20 | 35 ]
+ /     |     |    \
+C0    C1    C2    C3
+</code></pre>
+<ul>
+<li>C0 contains keys <code>&lt; 10</code></li>
+<li>C1 contains <code>10 ≤ key &lt; 20</code></li>
+<li>C2 contains <code>20 ≤ key &lt; 35</code></li>
+<li>C3 contains <code>≥ 35</code></li>
+</ul>
+<p>So one node acts like a mini “sorted array + routing table”.</p>
+<hr>
+<h2 id="operations-in-a-b-tree">3) Operations in a B-Tree</h2>
+<h3 id="search-logic-in-detail">3.1 Search (logic in detail)</h3>
+<p>To search for key <code>x</code>:</p>
+<ol>
+<li>Start at the <strong>root node</strong> (page read).</li>
+<li>In the current node, <strong>binary search</strong> among its keys:
+<ul>
+<li>if found, return (index hit)</li>
+<li>else determine which child range contains <code>x</code></li>
+</ul>
+</li>
+<li>Follow that child pointer to the next node (next page read)</li>
+<li>Repeat until found or you reach a leaf and it’s not there.</li>
+</ol>
+<p>Why it’s fast:</p>
+<ul>
+<li>Each step reads <em>one page</em> and eliminates a huge portion of keys because fanout is large.</li>
+</ul>
+<hr>
+<h3 id="insertion-logic-in-detail">3.2 Insertion (logic in detail)</h3>
+<p>Insertion must maintain the node size constraints and balance.</p>
+<h4 id="high-level-idea">High-level idea</h4>
+<ul>
+<li>Insert into the correct <strong>leaf</strong> (like BST), but:</li>
+<li>if a node becomes <strong>too full</strong>, split it and promote a middle key upward.</li>
+</ul>
+<h4 id="step-by-step-typical-algorithm">Step-by-step (typical algorithm)</h4>
+<ol>
+<li><strong>Find target leaf</strong> where the key belongs.</li>
+<li>If leaf has room (≤ max keys), insert key in sorted position → done.</li>
+<li>If leaf is full:
+<ul>
+<li><strong>split</strong> the node into two nodes:
+<ul>
+<li>left gets lower half keys</li>
+<li>right gets upper half keys</li>
+<li>the <strong>middle key</strong> is promoted to the parent as a separator</li>
+</ul>
+</li>
+</ul>
+</li>
+<li>Parent now receives a new key and a new child pointer.</li>
+<li>If parent overflows, split parent too (this can cascade up).</li>
+<li>If root overflows, split root → tree height increases by 1 (still balanced).</li>
+</ol>
+<h4 id="why-split-works">Why split works</h4>
+<p>Promoting the middle key ensures:</p>
+<ul>
+<li>all keys in left &lt; promoted key &lt; all keys in right</li>
+<li>parent can route future searches correctly</li>
+<li>tree remains height-balanced automatically</li>
+</ul>
+<hr>
+<h3 id="deletion-logic-in-detail">3.3 Deletion (logic in detail)</h3>
+<p>Deletion is trickier because removing keys can make nodes <strong>too empty</strong>.</p>
+<h4 id="high-level-rules">High-level rules</h4>
+<ul>
+<li>After deletion, every non-root node must still have at least <strong>minimum keys</strong>.</li>
+<li>If a node falls below minimum, you fix it by either:
+<ol>
+<li><strong>Borrowing (rotation)</strong> from a sibling that has extra keys, or</li>
+<li><strong>Merging</strong> with a sibling if both are near-minimum.</li>
+</ol>
+</li>
+</ul>
+<h4 id="step-by-step-outline">Step-by-step outline</h4>
+<ol>
+<li>Locate the key:
+<ul>
+<li>If key is in an <strong>internal node</strong>, you typically swap it with:
+<ul>
+<li>its predecessor (max key in left subtree) or</li>
+<li>its successor (min key in right subtree),<br>
+then delete from leaf (keeps structure simpler).</li>
+</ul>
+</li>
+</ul>
+</li>
+<li>Delete the key from a leaf.</li>
+<li>If the leaf now has too few keys:
+<ul>
+<li><strong>Borrow from sibling</strong>:
+<ul>
+<li>move one separator key from parent down</li>
+<li>move a sibling key up to parent (keeps ordering)</li>
+</ul>
+</li>
+<li>else <strong>Merge</strong>:
+<ul>
+<li>merge leaf + separator key from parent + sibling into one node</li>
+<li>remove separator key from parent</li>
+</ul>
+</li>
+</ul>
+</li>
+<li>If parent becomes too small, repair parent similarly (can cascade).</li>
+<li>If root becomes empty and has one child, that child becomes the new root (height shrinks).</li>
+</ol>
+<p>Why borrow/merge preserves correctness:</p>
+<ul>
+<li>Parent separator keys define ranges. Borrowing rotates keys through the parent so ranges remain valid.</li>
+<li>Merging collapses two adjacent ranges into one, removing the separator.</li>
+</ul>
+<hr>
+<h2 id="limitations-of-b-trees-why-b-exists">4) Limitations of B-Trees (why B+ exists)</h2>
+<p>B-Trees can store actual records (or record pointers) in <strong>any node</strong>, including internal nodes. That has tradeoffs:</p>
+<ul>
+<li>Range scans are not as cache-friendly as they could be.</li>
+<li>Internal nodes containing “data” reduce the number of keys per internal node → potentially lowers fanout.</li>
+<li>Sequential traversal is less straightforward than a pure leaf-level linked list.</li>
+</ul>
+<hr>
+<h2 id="introduction-to-b-trees">5) Introduction to B+ Trees</h2>
+<p>A <strong>B+ Tree</strong> is a variation where:</p>
+<ul>
+<li><strong>internal nodes store only keys (routing/index keys)</strong>, not full records</li>
+<li><strong>all actual records (or record pointers)</strong> live in the <strong>leaves</strong></li>
+<li>leaf nodes are usually <strong>linked</strong> (next/prev pointers) for fast range scans</li>
+</ul>
+<p>Why this matters:</p>
+<ul>
+<li>Higher fanout in internal nodes → often <strong>shallower</strong> than B-Tree.</li>
+<li>Range queries become very fast: find first key, then walk leaf links sequentially.</li>
+</ul>
+<hr>
+<h2 id="b-tree-vs-b-tree-comparison">6) B-Tree vs B+ Tree (comparison)</h2>
+
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>B-Tree</th>
+<th>B+ Tree</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where data lives</td>
+<td>internal + leaves</td>
+<td><strong>leaves only</strong></td>
+</tr>
+<tr>
+<td>Internal node content</td>
+<td>keys + data pointers</td>
+<td><strong>keys only</strong></td>
+</tr>
+<tr>
+<td>Fanout (typically)</td>
+<td>lower</td>
+<td><strong>higher</strong></td>
+</tr>
+<tr>
+<td>Point lookup</td>
+<td>good</td>
+<td>good (often slightly more uniform)</td>
+</tr>
+<tr>
+<td>Range scan</td>
+<td>okay</td>
+<td><strong>excellent</strong> (linked leaves)</td>
+</tr>
+<tr>
+<td>Common in DB indexes</td>
+<td>less common</td>
+<td><strong>very common</strong></td>
+</tr>
+</tbody>
+</table><hr>
+<h2 id="real-world-use-cases">7) Real-world use cases</h2>
+<ul>
+<li><strong>Database indexes</strong> (primary/secondary indexes) are often B+ Trees:
+<ul>
+<li>fast point lookups: <code>WHERE id = 42</code></li>
+<li>fast range queries: <code>WHERE created_at BETWEEN ...</code></li>
+<li>ordered traversal: <code>ORDER BY</code> and pagination patterns</li>
+</ul>
+</li>
+<li><strong>File systems</strong> and storage engines use B/B+ trees for directory entries, metadata, etc.</li>
+</ul>
+<hr>
+<h3 id="key-takeaway-1">Key takeaway</h3>
+<p>A B-Tree’s core logic is:</p>
+<ul>
+<li>pack many sorted keys into each node (page)</li>
+<li>use those keys to route searches by ranges</li>
+<li>keep balance via split (insert) and borrow/merge (delete)</li>
+</ul>
+<p>This minimizes expensive disk reads and is why B/B+ trees dominate disk-based indexing.</p>
+<h1 id="lsm-trees-log-structured-merge-trees">LSM Trees (Log-Structured Merge Trees)</h1>
+<p>LSM trees are a storage/index structure optimized for <strong>high write throughput</strong> by turning random writes into mostly <strong>sequential appends</strong>, then organizing data later in the background.</p>
+<hr>
+<h2 id="the-problem-with-b-trees-for-write-heavy-workloads">1) The Problem with B+ Trees (for write-heavy workloads)</h2>
+<p>B+ trees are great for reads because data is kept nicely sorted for fast lookups and range queries.</p>
+<p>But writes are expensive because they often require:</p>
+<ul>
+<li><strong>in-place updates</strong> of pages on disk</li>
+<li>multiple <strong>random I/Os</strong> (read page → modify → write page)</li>
+<li>potential <strong>page splits/merges</strong> (rebalancing)</li>
+</ul>
+<p>On heavy ingestion workloads (events/metrics), those small random writes become the bottleneck.</p>
+<hr>
+<h2 id="the-core-idea-behind-lsm-trees">2) The Core Idea Behind LSM Trees</h2>
+<p><strong>Don’t modify data in place.</strong></p>
+<ul>
+<li>Treat incoming writes like an <strong>append-only log</strong>.</li>
+<li>Write quickly to memory and sequential log.</li>
+<li>Periodically flush sorted data to disk as immutable files.</li>
+<li>Merge/compact files in the background to keep reads reasonable.</li>
+</ul>
+<p>Result: fast writes, but reads require searching multiple places.</p>
+<hr>
+<h2 id="components-of-an-lsm-tree">3) Components of an LSM Tree</h2>
+<ol>
+<li>
+<p><strong>Memtable (in-memory)</strong></p>
+<ul>
+<li>A sorted in-memory structure (often a skip list / balanced tree).</li>
+<li>Holds the latest writes.</li>
+</ul>
+</li>
+<li>
+<p><strong>WAL (Write-Ahead Log)</strong></p>
+<ul>
+<li>Append-only log on disk for durability.</li>
+<li>If the process crashes, memtable can be rebuilt by replaying WAL.</li>
+</ul>
+</li>
+<li>
+<p><strong>SSTables (Sorted String Tables)</strong></p>
+<ul>
+<li>Immutable, sorted files on disk created by flushing the memtable.</li>
+<li>Often stored in multiple “levels”.</li>
+</ul>
+</li>
+<li>
+<p><strong>Bloom Filters (common optimization)</strong></p>
+<ul>
+<li>Quickly tell if a key is <strong>definitely not</strong> in an SSTable to avoid unnecessary disk reads.</li>
+</ul>
+</li>
+<li>
+<p><strong>Compaction mechanism</strong></p>
+<ul>
+<li>Background process that merges SSTables and removes obsolete versions/tombstones.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="how-an-lsm-tree-works">4) How an LSM Tree Works</h2>
+<h3 id="write-path-step-by-step">4.1 Write path (step-by-step)</h3>
+<ol>
+<li><strong>Write arrives</strong>: <code>(key, value)</code></li>
+<li>Append to <strong>WAL</strong> (durability)</li>
+<li>Insert into <strong>memtable</strong> (sorted in memory)</li>
+<li>When memtable hits a size threshold:
+<ul>
+<li>freeze it (becomes immutable)</li>
+<li>flush it to disk as a new <strong>SSTable</strong></li>
+</ul>
+</li>
+<li>Later, background <strong>compaction</strong> merges SSTables to control file count and improve read efficiency.</li>
+</ol>
+<p>Why it’s fast:</p>
+<ul>
+<li>WAL is sequential append</li>
+<li>memtable insert is in-memory</li>
+<li>no in-place disk page updates per write</li>
+</ul>
+<h3 id="read-path-step-by-step">4.2 Read path (step-by-step)</h3>
+<p>To read key <code>K</code>:</p>
+<ol>
+<li>Check <strong>memtable</strong> (latest data)</li>
+<li>Check any <strong>immutable memtable</strong> being flushed (if present)</li>
+<li>Check SSTables on disk (newest-first across levels)
+<ul>
+<li>use <strong>Bloom filters</strong> to skip tables that definitely don’t contain K</li>
+</ul>
+</li>
+<li>Return the newest version found (by sequence number/timestamp)</li>
+</ol>
+<p>Reads can be slower than B+ trees because data may exist in multiple places until compaction.</p>
+<hr>
+<h2 id="compaction-in-lsm-trees">5) Compaction in LSM Trees</h2>
+<p>Compaction is what prevents LSM from degenerating into “too many files to check”.</p>
+<h3 id="what-compaction-does">What compaction does</h3>
+<ul>
+<li><strong>Merges</strong> SSTables into fewer, larger sorted SSTables</li>
+<li>Drops overwritten/obsolete entries (keep only latest version)</li>
+<li>Processes <strong>tombstones</strong> (deletes) and eventually removes old values</li>
+<li>Improves read performance by reducing the number of tables to search</li>
+</ul>
+<h3 id="common-compaction-styles-conceptual">Common compaction styles (conceptual)</h3>
+<ul>
+<li><strong>Leveled compaction</strong>
+<ul>
+<li>data organized into levels with size ratios</li>
+<li>better read amplification, more compaction work</li>
+</ul>
+</li>
+<li><strong>Size-tiered compaction</strong>
+<ul>
+<li>merge similarly sized files</li>
+<li>less write cost, potentially worse read amplification</li>
+</ul>
+</li>
+</ul>
+<h3 id="amplification-trade-offs-key-lsm-idea">Amplification trade-offs (key LSM idea)</h3>
+<ul>
+<li><strong>Write amplification</strong>: one logical write may be rewritten multiple times during compaction.</li>
+<li><strong>Read amplification</strong>: reads may check multiple tables/levels.</li>
+<li><strong>Space amplification</strong>: multiple versions + tombstones consume extra space until compacted.</li>
+</ul>
+<p>LSM tuning is about balancing these.</p>
+<hr>
+<h2 id="real-world-examples">6) Real-world examples</h2>
+<ul>
+<li><strong>RocksDB / LevelDB</strong> (embedded KV stores)</li>
+<li><strong>Cassandra</strong>, <strong>HBase</strong>, <strong>Bigtable</strong> (wide-column / distributed storage)</li>
+<li>Many time-series and log/event stores rely on LSM-like designs because ingestion is heavy.</li>
+</ul>
+<hr>
+<h2 id="comparison-lsm-trees-vs-b-trees">7) Comparison: LSM Trees vs B+ Trees</h2>
+
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>LSM Tree</th>
+<th>B+ Tree</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Write pattern</td>
+<td>sequential + batch (append/flush)</td>
+<td>random in-place updates</td>
+</tr>
+<tr>
+<td>Write throughput</td>
+<td><strong>excellent</strong></td>
+<td>lower under heavy writes</td>
+</tr>
+<tr>
+<td>Read latency</td>
+<td>can be higher (multiple places)</td>
+<td><strong>excellent</strong> (single index path)</td>
+</tr>
+<tr>
+<td>Range scans</td>
+<td>good, but depends on compaction/layout</td>
+<td><strong>excellent</strong> and simple</td>
+</tr>
+<tr>
+<td>Background work</td>
+<td>compaction required</td>
+<td>less background merging, but per-write maintenance</td>
+</tr>
+<tr>
+<td>Best for</td>
+<td>write-heavy workloads, ingestion</td>
+<td>read-heavy workloads, OLTP with many point/range reads</td>
+</tr>
+</tbody>
+</table><hr>
+<h2 id="key-takeaway-2">Key takeaway</h2>
+<p>LSM trees win on writes by converting random updates into:</p>
+<ul>
+<li><strong>WAL append + memtable insert + periodic sequential SSTable writes</strong><br>
+and then paying the “organization cost” later via <strong>compaction</strong>.<br>
+That’s why they dominate systems that ingest massive write volumes.</li>
+</ul>
+<h1 id="how-databases-guarantee-durability">How Databases Guarantee Durability</h1>
+<p>Durability (the <strong>D</strong> in ACID) means:</p>
+<ul>
+<li>once a transaction <strong>commits</strong>, its effects will survive crashes, restarts, and power loss.</li>
+</ul>
+<p>Databases typically achieve this with a combination of:</p>
+<ol>
+<li><strong>Write-Ahead Logging (WAL)</strong></li>
+<li><strong>Checkpointing</strong></li>
+<li><strong>Replication</strong></li>
+</ol>
+<hr>
+<h2 id="write-ahead-logging-wal">1) Write-Ahead Logging (WAL)</h2>
+<h3 id="core-idea">Core idea</h3>
+<ul>
+<li><strong>Log first, data later</strong>.</li>
+<li>Before the database modifies the actual data files, it records the change in a durable <strong>append-only log</strong> (the WAL).</li>
+</ul>
+<p>Why this helps:</p>
+<ul>
+<li>sequential log writes are fast</li>
+<li>recovery can replay or undo changes based on the log</li>
+</ul>
+<h3 id="how-wal-ensures-durability-step-by-step">How WAL ensures durability (step-by-step)</h3>
+<p>Consider a transaction that updates two rows:</p>
+<ol>
+<li><strong>Transaction begins</strong></li>
+<li>Database prepares log records describing changes:
+<ul>
+<li>what page/row changes</li>
+<li>old/new values or redo info (implementation-specific)</li>
+</ul>
+</li>
+<li>DB <strong>appends WAL records to disk</strong>
+<ul>
+<li>crucial: the WAL must be flushed to durable storage before commit is acknowledged</li>
+</ul>
+</li>
+<li>DB updates the in-memory data pages (buffer pool)</li>
+<li>On <code>COMMIT</code>:
+<ul>
+<li>DB writes a <strong>commit record</strong> to WAL</li>
+<li>WAL is flushed (fsync) so commit is durable</li>
+</ul>
+</li>
+<li>DB returns <strong>success</strong> to client</li>
+<li>Later (asynchronously), “dirty pages” are flushed from memory to data files</li>
+</ol>
+<h3 id="crash-scenarios-why-it-works">Crash scenarios (why it works)</h3>
+<ul>
+<li>Crash <strong>after WAL flush but before data pages flush</strong>:
+<ul>
+<li>on restart, DB scans WAL and <strong>redos</strong> committed changes</li>
+</ul>
+</li>
+<li>Crash <strong>before commit record is durable</strong>:
+<ul>
+<li>transaction is treated as uncommitted → <strong>undo/ignore</strong> partial effects</li>
+</ul>
+</li>
+</ul>
+<h3 id="why-wal-also-boosts-performance">Why WAL also boosts performance</h3>
+<ul>
+<li>Without WAL: small random writes to many data pages would require slow disk I/O immediately.</li>
+<li>With WAL:
+<ul>
+<li>writes become mostly <strong>sequential appends</strong></li>
+<li>data pages flush is batched and amortized</li>
+<li>fewer fsyncs to random locations</li>
+</ul>
+</li>
+</ul>
+<p>This is why durability mechanisms can <em>also</em> improve throughput.</p>
+<hr>
+<h2 id="checkpointing">2) Checkpointing</h2>
+<h3 id="what-is-a-checkpoint">What is a checkpoint?</h3>
+<ul>
+<li>A <strong>checkpoint</strong> is a point where the database ensures that a consistent subset of in-memory changes has been flushed to disk.</li>
+<li>It allows the DB to say: “everything before this point is safely reflected in the data files.”</li>
+</ul>
+<h3 id="how-checkpointing-works-conceptually">How checkpointing works (conceptually)</h3>
+<ol>
+<li>DB marks a checkpoint position in WAL (a checkpoint record).</li>
+<li>DB flushes dirty pages (or a controlled set of them) to data files.</li>
+<li>DB records which pages/transactions were flushed/active.</li>
+<li>After a checkpoint, recovery no longer needs to replay the entire WAL history—only from the latest checkpoint.</li>
+</ol>
+<h3 id="why-checkpoints-matter">Why checkpoints matter</h3>
+<ul>
+<li><strong>Faster recovery</strong>: less WAL to replay.</li>
+<li><strong>Bounded WAL growth</strong>: prevents log from growing indefinitely.</li>
+<li><strong>Predictable performance</strong>: spreading flush work over time avoids huge spikes.</li>
+</ul>
+<p>Trade-off:</p>
+<ul>
+<li>checkpoints create background I/O; too frequent can hurt write performance, too infrequent can increase crash recovery time.</li>
+</ul>
+<hr>
+<h2 id="replication">3) Replication</h2>
+<p>Replication improves durability beyond a single machine/disk.</p>
+<h3 id="replication-in-relational-databases">Replication in relational databases</h3>
+<p>Common pattern: <strong>primary → replica(s)</strong>.</p>
+<ul>
+<li><strong>Synchronous replication</strong>
+<ul>
+<li>commit only after at least one replica acknowledges the WAL/transaction</li>
+<li>strongest durability (low/no data loss), higher latency</li>
+</ul>
+</li>
+<li><strong>Asynchronous replication</strong>
+<ul>
+<li>primary commits locally and ships WAL later</li>
+<li>lower latency, but can lose recent commits if primary dies before shipping</li>
+</ul>
+</li>
+</ul>
+<p>Replication is also used for:</p>
+<ul>
+<li>high availability (failover)</li>
+<li>read scaling (read replicas)</li>
+</ul>
+<h3 id="replication-in-distributed-databases">Replication in distributed databases</h3>
+<ul>
+<li>Data is stored on multiple nodes with a replication factor (e.g., 3).</li>
+<li>Consistency/durability depends on write acknowledgments:
+<ul>
+<li><strong>quorum writes</strong> (ack from majority) improve safety</li>
+<li><strong>eventual</strong> models may accept short windows of potential loss during failure</li>
+</ul>
+</li>
+</ul>
+<p>Key concept:</p>
+<ul>
+<li>durability becomes “how many copies must confirm before we tell the client success?”</li>
+</ul>
+<hr>
+<h2 id="conclusion-1">Conclusion</h2>
+<p>Databases guarantee durability by ensuring committed changes are not “just in memory”:</p>
+<ul>
+<li><strong>WAL</strong> makes commits durable via append-only logging and crash recovery (redo/undo).</li>
+<li><strong>Checkpointing</strong> limits recovery work and WAL size by flushing state periodically.</li>
+<li><strong>Replication</strong> protects against disk/node/datacenter failure, trading off latency vs data-loss risk depending on sync vs async (or quorum) strategy.</li>
+</ul>
+</div>
+</body>
+
+</html>

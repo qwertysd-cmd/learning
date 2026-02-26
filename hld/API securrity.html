@@ -1,0 +1,670 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>API securrity</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h1 id="authentication-vs-authorization">Authentication vs Authorization</h1>
+<ul>
+<li><strong>Access control = Authentication + Authorization</strong></li>
+<li><strong>Authentication (AuthN)</strong>: prove <strong>who you are</strong>.</li>
+<li><strong>Authorization (AuthZ)</strong>: decide <strong>what you’re allowed to do</strong> (after AuthN).</li>
+</ul>
+<h2 id="intuition-office-building">Intuition (office building)</h2>
+<ul>
+<li>AuthN: show ID at entrance.</li>
+<li>AuthZ: badge decides which rooms/floors you can access.</li>
+</ul>
+<hr>
+<h2 id="authentication-authn">Authentication (AuthN)</h2>
+<ul>
+<li>Answers: <strong>“Are you really who you claim to be?”</strong></li>
+<li>Factors:
+<ul>
+<li><strong>Something you know</strong>: password, PIN</li>
+<li><strong>Something you have</strong>: phone/OTP, token, smart card</li>
+<li><strong>Something you are</strong>: biometrics</li>
+</ul>
+</li>
+<li><strong>MFA</strong> = combine factors for stronger security.</li>
+</ul>
+<h3 id="common-auth-methods">Common auth methods</h3>
+<ul>
+<li><strong>Basic Auth</strong>: username/password on each request (legacy, risky without TLS).</li>
+<li><strong>Session-based</strong>: server creates session; client stores session ID in cookie.</li>
+<li><strong>Token-based (JWT)</strong>: client sends token (usually <code>Authorization: Bearer ...</code>); stateless.</li>
+<li><strong>OAuth2</strong>: delegated authorization (“Sign in with Google”).</li>
+<li><strong>Passwordless/biometric</strong>: magic links, Face ID, etc.</li>
+</ul>
+<h3 id="typical-authentication-flow">Typical authentication flow</h3>
+<ol>
+<li>User submits credentials.</li>
+<li>Server validates (hash+salt password and compare to stored hash).</li>
+<li>Server issues <strong>session ID</strong> or <strong>signed token (JWT)</strong>.</li>
+<li>Client stores it (secure cookie / storage).</li>
+<li>Client sends it on subsequent requests; server uses it to identify user.</li>
+</ol>
+<hr>
+<h2 id="authorization-authz">Authorization (AuthZ)</h2>
+<ul>
+<li>Answers: <strong>“Is this user allowed to do this action on this resource?”</strong></li>
+<li>Happens <strong>after</strong> successful authentication.</li>
+<li>Implemented via rules/policies evaluated by an authorization layer.</li>
+</ul>
+<h3 id="common-authorization-models">Common authorization models</h3>
+<ul>
+<li><strong>RBAC</strong>: permissions grouped into roles (Admin/Editor/Viewer).</li>
+<li><strong>ABAC</strong>: rules based on attributes (user/resource/context), e.g. department match.</li>
+<li><strong>PBAC</strong>: explicit policies (declarative), e.g. AWS IAM / OPA.</li>
+</ul>
+<h3 id="typical-authorization-flow">Typical authorization flow</h3>
+<ol>
+<li>Request arrives with token/session.</li>
+<li>Server validates token/session and extracts identity + roles/claims.</li>
+<li>Policy check: does user/role have permission (e.g., <code>delete:post</code>)?</li>
+<li>Allow → perform action; deny → <strong>403 Forbidden</strong>.</li>
+</ol>
+<hr>
+<h2 id="authn--authz-together-example">AuthN + AuthZ together (example)</h2>
+<ul>
+<li>Editor logs in → server returns JWT with <code>userId</code> + <code>role=editor</code>.</li>
+<li>Client calls <code>DELETE /api/posts/42</code> with JWT.</li>
+<li>Server validates JWT, checks role permissions:
+<ul>
+<li>allowed → delete → <strong>204 No Content</strong></li>
+<li>not allowed → <strong>403 Forbidden</strong></li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="security-best-practices">Security best practices</h2>
+<ul>
+<li>Always use <strong>HTTPS/TLS</strong>.</li>
+<li>Never store plaintext passwords: use <strong>bcrypt/Argon2 + unique salt</strong>.</li>
+<li>Use <strong>short-lived access tokens</strong> + refresh tokens (if token-based).</li>
+<li><strong>Least privilege</strong>: minimum permissions needed.</li>
+<li>Protect login endpoints: <strong>rate limiting</strong>, input sanitization; <strong>CSRF protection</strong> for session-cookie apps.</li>
+</ul>
+<h1 id="session-based-vs-token-based-authentication">Session-Based vs Token-Based Authentication</h1>
+<ul>
+<li>Problem: user logs in once, but <strong>HTTP is stateless</strong> → server must recognize later requests as the same user.</li>
+<li>Both approaches must support:
+<ul>
+<li>remember authenticated user</li>
+<li>identify user per request</li>
+<li>expire auth after time</li>
+<li>invalidate on logout (in some way)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="session-based-authentication-stateful">Session-Based Authentication (stateful)</h2>
+<h3 id="how-it-works">How it works</h3>
+<ol>
+<li>User logs in (credentials).</li>
+<li>Server <strong>creates a session object</strong> and stores it server-side (memory/DB/cache).</li>
+<li>Server sends <strong>session ID</strong> to browser via <strong>cookie</strong>.</li>
+<li>Browser automatically includes cookie on each request.</li>
+<li>Server <strong>looks up session ID</strong> → identifies user.</li>
+</ol>
+<h3 id="session-object-typical-fields">Session object (typical fields)</h3>
+<ul>
+<li>sessionId (random/unguessable)</li>
+<li>userId</li>
+<li>createdAt, lastAccessed</li>
+<li>expiration</li>
+<li>optional: IP address, user agent (extra hijack detection)</li>
+</ul>
+<h3 id="where-sessions-are-stored-trade-offs">Where sessions are stored (trade-offs)</h3>
+<ul>
+<li><strong>In-memory</strong>: fastest; <strong>lost on restart</strong>, poor horizontal scale.</li>
+<li><strong>Database</strong>: persistent/searchable; slower + DB load.</li>
+<li><strong>Redis/Memcached</strong>: fast, scalable, supports TTL; extra infra (common in prod).</li>
+<li><strong>File system</strong>: simple; slow, doesn’t scale.</li>
+</ul>
+<h3 id="cookie-basics-common-flags">Cookie basics (common flags)</h3>
+<p><code>Set-Cookie: sessionId=...; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=...</code></p>
+<ul>
+<li><strong>HttpOnly</strong>: JS can’t read (helps against XSS token theft)</li>
+<li><strong>Secure</strong>: HTTPS only</li>
+<li><strong>SameSite</strong>: helps mitigate CSRF</li>
+<li><strong>Max-Age/Expires</strong>: session lifetime</li>
+</ul>
+<h3 id="characteristics">Characteristics</h3>
+<ul>
+<li><strong>Server-side state</strong> per logged-in user.</li>
+<li>Cookies are <strong>automatic</strong> (minimal client code).</li>
+<li>Best when <strong>single-domain</strong>.</li>
+<li>Scaling requires solving “session on server1, request hits server2”.</li>
+</ul>
+<hr>
+<h2 id="token-based-authentication-stateless">Token-Based Authentication (stateless)</h2>
+<h3 id="how-it-works-1">How it works</h3>
+<ol>
+<li>User logs in (credentials).</li>
+<li>Server creates a <strong>signed token</strong> containing user info + expiry.</li>
+<li>Client stores token.</li>
+<li>Client sends it on each request (typically <code>Authorization: Bearer &lt;token&gt;</code>).</li>
+<li>Server verifies <strong>signature</strong> and reads claims → no session lookup.</li>
+</ol>
+<h3 id="jwt-most-common-token-format">JWT (most common token format)</h3>
+<ul>
+<li>Structure: <code>header.payload.signature</code>
+<ul>
+<li><strong>Header</strong>: algorithm/type</li>
+<li><strong>Payload (claims)</strong>: user + metadata (e.g., <code>sub</code>, <code>role</code>, <code>iat</code>, <code>exp</code>)</li>
+<li><strong>Signature</strong>: proves token integrity + issuer authenticity</li>
+</ul>
+</li>
+</ul>
+<h4 id="common-standard-claims">Common standard claims</h4>
+<ul>
+<li><code>sub</code> (user id), <code>iat</code>, <code>exp</code>, <code>nbf</code>, <code>iss</code>, <code>aud</code>, <code>jti</code></li>
+<li>plus custom claims (role/permissions/email)</li>
+</ul>
+<h3 id="client-token-storage-security-trade-offs">Client token storage (security trade-offs)</h3>
+<ul>
+<li><strong>localStorage</strong>: persistent; <strong>high XSS risk</strong>; no CSRF.</li>
+<li><strong>sessionStorage</strong>: cleared on tab close; <strong>high XSS risk</strong>.</li>
+<li><strong>memory</strong>: lower XSS exposure; lost on refresh.</li>
+<li><strong>HttpOnly cookie</strong>: strong against XSS theft; <strong>CSRF risk</strong> unless mitigated.</li>
+</ul>
+<h3 id="characteristics-1">Characteristics</h3>
+<ul>
+<li><strong>Stateless</strong>: any server can validate token.</li>
+<li><strong>Explicit transmission</strong> by client (not automatic like cookies).</li>
+<li><strong>Cross-domain friendly</strong> (works well for APIs/microservices/mobile).</li>
+</ul>
+<hr>
+<h2 id="scalability--performance">Scalability &amp; performance</h2>
+<h3 id="sessions-scaling-challenges">Sessions: scaling challenges</h3>
+<ul>
+<li>Issue: session created on server A, next request routed to server B.</li>
+<li>Common fixes:
+<ul>
+<li><strong>Sticky sessions</strong> (LB pins user to same server)
+<ul>
+<li>con: uneven load; failover loses sessions</li>
+</ul>
+</li>
+<li><strong>Central session store</strong> (e.g., Redis shared by all servers)
+<ul>
+<li>con: extra infra + network hop; can become SPOF if not replicated</li>
+</ul>
+</li>
+<li><strong>Session replication</strong> across servers
+<ul>
+<li>con: overhead + consistency complexity</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<h3 id="tokens-scaling-behavior">Tokens: scaling behavior</h3>
+<ul>
+<li><strong>Naturally horizontal</strong>: no shared state/store required.</li>
+<li>Great for containerized/serverless environments (instances come/go freely).</li>
+</ul>
+<h3 id="performance-characteristics-typical">Performance characteristics (typical)</h3>
+<ul>
+<li>Session check: <strong>network lookup</strong> to session store (often ~1–5ms).</li>
+<li>Token check: <strong>CPU signature verification</strong> (often &lt;1ms).</li>
+<li>Payload: cookies are small; JWTs can be larger (often 500B+).</li>
+</ul>
+<hr>
+<h2 id="when-to-use-which">When to use which</h2>
+<h3 id="prefer-session-based-when">Prefer session-based when</h3>
+<ul>
+<li>Traditional <strong>server-rendered web apps</strong></li>
+<li>Need <strong>immediate logout/revocation</strong></li>
+<li>Need to <strong>track/terminate active sessions</strong> per device</li>
+<li>Mostly <strong>single-domain</strong></li>
+<li>Want minimal client complexity (cookies handled automatically)</li>
+</ul>
+<h3 id="prefer-token-based-when">Prefer token-based when</h3>
+<ul>
+<li><strong>SPAs</strong> (API-first) + <strong>mobile apps</strong></li>
+<li><strong>Microservices</strong> / service-to-service auth</li>
+<li><strong>Cross-domain / third-party clients</strong></li>
+<li><strong>Serverless</strong> / highly dynamic scaling</li>
+<li>Want to scale without session synchronization</li>
+</ul>
+<hr>
+<h2 id="key-trade-offs-summary">Key trade-offs (summary)</h2>
+<ul>
+<li><strong>Sessions</strong>: easy revocation + central control; harder horizontal scaling.</li>
+<li><strong>Tokens</strong>: easy scaling + cross-domain; revocation is harder (use short-lived access tokens + refresh tokens in practice).</li>
+<li>Both require strong security:
+<ul>
+<li>sessions: CSRF + session hijacking defenses</li>
+<li>tokens: XSS-safe storage + expiry discipline</li>
+<li>always use <strong>HTTPS</strong></li>
+</ul>
+</li>
+</ul>
+<h1 id="jwt-json-web-token">JWT (JSON Web Token)</h1>
+<ul>
+<li><strong>JWT</strong>: compact, URL-safe token for sending trusted claims between client and server.</li>
+<li>Used mainly for <strong>stateless auth</strong>: server doesn’t store session state; it <strong>verifies token signature</strong> and reads claims.</li>
+<li>Good for <strong>APIs/microservices</strong> and <strong>cross-domain</strong> usage (sent in headers, not tied to cookies).</li>
+</ul>
+<h2 id="why-jwts-are-used">Why JWTs are used</h2>
+<ul>
+<li><strong>Stateless</strong>: no session lookup (no shared session store).</li>
+<li><strong>Scales well</strong>: any server can validate.</li>
+<li><strong>Signed integrity</strong>: token can’t be modified without detection.</li>
+<li><strong>Flexible claims</strong>: roles/permissions/tenantId, etc.</li>
+<li>Often faster than session-store lookups (signature verify vs DB/cache call).</li>
+</ul>
+<hr>
+<h2 id="anatomy-of-a-jwt">Anatomy of a JWT</h2>
+<p>Format: <code>header.payload.signature</code> (each part is Base64Url-encoded)</p>
+<h3 id="header-metadata">1) Header (metadata)</h3>
+<ul>
+<li>Includes signing algorithm and type.</li>
+</ul>
+<pre class=" language-json"><code class="prism  language-json"><span class="token punctuation">{</span> <span class="token string">"alg"</span><span class="token punctuation">:</span> <span class="token string">"HS256"</span><span class="token punctuation">,</span> <span class="token string">"typ"</span><span class="token punctuation">:</span> <span class="token string">"JWT"</span> <span class="token punctuation">}</span>
+</code></pre>
+<h3 id="payload-claims">2) Payload (claims)</h3>
+<ul>
+<li>Contains statements about the user/token.</li>
+<li><strong>Encoded, not encrypted</strong> → anyone can decode; don’t store secrets.</li>
+<li>Claim types:
+<ul>
+<li><strong>Registered</strong> (standard): <code>iss</code>, <code>sub</code>, <code>aud</code>, <code>exp</code>, <code>nbf</code>, <code>iat</code>, <code>jti</code></li>
+<li><strong>Public</strong> (shared/namespace-safe custom claims)</li>
+<li><strong>Private</strong> (app-specific custom claims: role, permissions, email, tenantId)</li>
+</ul>
+</li>
+</ul>
+<p>Example payload:</p>
+<pre class=" language-json"><code class="prism  language-json"><span class="token punctuation">{</span>
+  <span class="token string">"sub"</span><span class="token punctuation">:</span> <span class="token string">"user123"</span><span class="token punctuation">,</span>
+  <span class="token string">"role"</span><span class="token punctuation">:</span> <span class="token string">"admin"</span><span class="token punctuation">,</span>
+  <span class="token string">"iat"</span><span class="token punctuation">:</span> <span class="token number">1704067200</span><span class="token punctuation">,</span>
+  <span class="token string">"exp"</span><span class="token punctuation">:</span> <span class="token number">1704070800</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<h3 id="signature-trust--tamper-detection">3) Signature (trust + tamper detection)</h3>
+<ul>
+<li>Created by signing <code>base64Url(header) + "." + base64Url(payload)</code></li>
+<li>HS256 uses a <strong>shared secret</strong>; RS256/ES256 use <strong>private/public keys</strong>.</li>
+<li>Verifying signature proves:
+<ul>
+<li>token was issued by a trusted signer</li>
+<li>payload wasn’t changed</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="how-jwt-authentication-works-flow">How JWT authentication works (flow)</h2>
+<ol>
+<li><strong>Login</strong>
+<ul>
+<li>Client sends credentials to <code>/login</code>.</li>
+</ul>
+</li>
+<li><strong>Issue token</strong>
+<ul>
+<li>Server validates credentials and generates a JWT with claims + <code>exp</code>.</li>
+</ul>
+</li>
+<li><strong>Client stores token</strong>
+<ul>
+<li>Options (trade-offs):
+<ul>
+<li><code>localStorage/sessionStorage</code> (convenient, <strong>XSS risk</strong>)</li>
+<li>in-memory (safer, lost on refresh)</li>
+<li>HttpOnly cookie (safer from XSS, <strong>CSRF considerations</strong>)</li>
+<li>mobile: Keychain/Keystore</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Client sends token each request</strong>
+<ul>
+<li><code>Authorization: Bearer &lt;JWT&gt;</code></li>
+</ul>
+</li>
+<li><strong>Server verifies and authorizes</strong>
+<ul>
+<li>verify signature + check <code>exp</code> (and other claims)</li>
+<li>extract identity/roles → apply authorization rules</li>
+<li>invalid/expired → <strong>401</strong> (or <strong>403</strong> for “authenticated but not allowed” depending on setup)</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="security-best-practices-non-negotiable">Security best practices (non-negotiable)</h2>
+<ul>
+<li><strong>HTTPS always</strong> (prevent token interception).</li>
+<li><strong>Protect secrets/keys</strong>
+<ul>
+<li>HS256: strong random secret</li>
+<li>RS256/ES256: protect private key; distribute public key safely</li>
+</ul>
+</li>
+<li><strong>Reject <code>alg: none</code></strong>; use strong algorithms (HS256/RS256/ES256).</li>
+<li><strong>Always verify signature</strong> (never trust decoded payload alone).</li>
+<li>Validate important standard claims:
+<ul>
+<li><code>exp</code> (required), optional <code>nbf</code>, plus <code>aud</code> and <code>iss</code> where relevant</li>
+</ul>
+</li>
+<li><strong>Don’t put sensitive data in payload</strong> (it’s readable).</li>
+</ul>
+<h3 id="expiration--revocation-jwt-trade-off">Expiration &amp; revocation (JWT trade-off)</h3>
+<ul>
+<li>JWTs are stateless → hard to revoke immediately.</li>
+<li>Common strategy:
+<ul>
+<li><strong>short-lived access tokens</strong> (e.g., 15 min)</li>
+<li><strong>refresh tokens</strong> (longer-lived, revocable)</li>
+<li>optional <strong>blacklist</strong> using <code>jti</code> (adds server-side state but enables targeted revocation)</li>
+</ul>
+</li>
+</ul>
+<h3 id="client-storage-guidance-typical-best-practice">Client storage guidance (typical best practice)</h3>
+<ul>
+<li>Web: access token in <strong>memory</strong> + refresh token in <strong>HttpOnly Secure cookie</strong></li>
+<li>If token is in storage accessible to JS, treat <strong>XSS</strong> as a critical threat.</li>
+</ul>
+<h1 id="oauth--oauth2">OAuth / OAuth2</h1>
+<h2 id="what-is-oauth-and-why-it-exists">1. What Is OAuth (and Why It Exists)</h2>
+<ul>
+<li><strong>OAuth 2.0</strong> is an open standard for <strong>authorization (delegated access)</strong>.</li>
+<li>Solves the old unsafe pattern: “third-party app asks for your password” → full account access.</li>
+<li>With OAuth, the app gets <strong>limited, revocable access</strong> via <strong>tokens</strong> and <strong>scopes</strong>.</li>
+<li>Key distinction:
+<ul>
+<li><strong>Authentication</strong> = prove who you are</li>
+<li><strong>Authorization</strong> = what you’re allowed to access/do<br>
+OAuth is primarily <strong>authorization</strong>.</li>
+</ul>
+</li>
+</ul>
+<h2 id="key-roles-and-components">2. Key Roles and Components</h2>
+<ul>
+<li><strong>Resource Owner</strong>: the user (you).</li>
+<li><strong>Client</strong>: the third-party app requesting access.</li>
+<li><strong>Authorization Server</strong>: authenticates user + collects consent + issues tokens (e.g., Google Accounts).</li>
+<li><strong>Resource Server</strong>: API hosting protected resources (e.g., Google Calendar API).</li>
+<li><strong>Scopes</strong>: permission boundaries requested by the client (e.g., <code>calendar.read</code>).</li>
+<li><strong>Redirect URI</strong>: where the authorization server sends the user back with results (must be registered).</li>
+<li><strong>Authorization Code</strong>: short-lived code exchanged for tokens.</li>
+<li><strong>Access Token / Refresh Token</strong>: credentials used to access APIs / refresh access.</li>
+</ul>
+<h2 id="oauth-vs-oauth-2.0">3. OAuth vs OAuth 2.0</h2>
+<ul>
+<li><strong>OAuth 1.0</strong>: older, more complex (notably request signing); largely replaced.</li>
+<li><strong>OAuth 2.0</strong>: simpler + widely adopted; relies heavily on <strong>TLS</strong> and well-defined flows.</li>
+<li>OAuth 2.0 is a <strong>framework</strong> with multiple grant types for different client types (web, mobile, server-to-server).</li>
+</ul>
+<h2 id="how-oauth-2.0-works">4. How OAuth 2.0 Works</h2>
+<p>Typical “Sign in with Google” authorization sequence:</p>
+<ol>
+<li>Client redirects user to the <strong>Authorization Server</strong> with:
+<ul>
+<li><code>client_id</code>, requested <strong>scopes</strong>, <code>redirect_uri</code>, and a <code>state</code> value</li>
+</ul>
+</li>
+<li>User authenticates with the provider and <strong>consents</strong> to scopes.</li>
+<li>Authorization server redirects back to <code>redirect_uri</code> with an <strong>authorization code</strong> (and the same <code>state</code>).</li>
+<li>Client exchanges code at the token endpoint for an <strong>access token</strong> (and often a <strong>refresh token</strong>).</li>
+<li>Client calls the <strong>Resource Server</strong> with:
+<ul>
+<li><code>Authorization: Bearer &lt;access_token&gt;</code></li>
+</ul>
+</li>
+<li>Resource server validates token and enforces scopes.</li>
+</ol>
+<h2 id="oauth-2.0-grant-types-flows">5. OAuth 2.0 Grant Types (Flows)</h2>
+<ul>
+<li><strong>Authorization Code</strong>: standard for server-based apps; tokens are obtained server-side.</li>
+<li><strong>Authorization Code + PKCE</strong>: preferred for <strong>mobile apps/SPAs</strong> (public clients) to prevent code interception.</li>
+<li><strong>Client Credentials</strong>: <strong>machine-to-machine</strong> (no user); service authenticates as itself.</li>
+<li><strong>Implicit</strong>: historically for SPAs; now generally <strong>deprecated</strong> (use code+PKCE).</li>
+<li><strong>Resource Owner Password Credentials</strong>: avoid/legacy; app sees user password (defeats purpose).</li>
+</ul>
+<h2 id="access-tokens-and-refresh-tokens">6. Access Tokens and Refresh Tokens</h2>
+<ul>
+<li><strong>Access token</strong>
+<ul>
+<li>Sent on each API call; typically <strong>short-lived</strong></li>
+<li>Scoped permissions; may be opaque or JWT depending on provider</li>
+</ul>
+</li>
+<li><strong>Refresh token</strong>
+<ul>
+<li>Used to obtain new access tokens without re-login; typically <strong>long-lived</strong></li>
+<li>Must be stored securely; can be <strong>revoked</strong></li>
+</ul>
+</li>
+<li>Common practice: short-lived access token + refresh token rotation for better security.</li>
+</ul>
+<h2 id="security-considerations">7. Security Considerations</h2>
+<ul>
+<li>Always use <strong>HTTPS</strong> (OAuth assumes transport security).</li>
+<li>Use and validate <strong><code>state</code></strong> to prevent CSRF/redirect attacks.</li>
+<li>Strictly validate <strong>redirect URIs</strong> (must match registered).</li>
+<li>Use <strong>PKCE</strong> for public clients (mobile/SPA).</li>
+<li>Request minimal <strong>scopes</strong> (least privilege).</li>
+<li>Store tokens safely:
+<ul>
+<li>avoid exposing refresh tokens to XSS-prone storage</li>
+<li>prefer secure platform storage (mobile) / HttpOnly cookies where appropriate</li>
+</ul>
+</li>
+<li>Plan for token compromise:
+<ul>
+<li>short expirations, refresh token revocation/rotation, monitoring.</li>
+</ul>
+</li>
+</ul>
+<h2 id="openid-connect-oidc">8. OpenID Connect (OIDC)</h2>
+<ul>
+<li>OAuth gives <strong>authorization</strong> (API access).</li>
+<li><strong>OIDC</strong> = OAuth 2.0 + an <strong>identity layer</strong> for login.
+<ul>
+<li>Adds an <strong>ID Token</strong> (often a JWT) that represents the authenticated user identity.</li>
+</ul>
+</li>
+<li>In practice, “<strong>Sign in with Google</strong>” is usually <strong>OIDC</strong>, while pure OAuth is “grant this app access to my calendar/photos”.</li>
+</ul>
+<h1 id="single-sign-on-sso">Single Sign-On (SSO)</h1>
+<h2 id="what-is-single-sign-on">1. What is Single Sign-On?</h2>
+<ul>
+<li><strong>SSO</strong>: authenticate <strong>once</strong> and access <strong>multiple apps</strong> without re-entering credentials.</li>
+<li>Key idea: apps <strong>don’t own authentication</strong>; a central identity system does, and apps trust it.</li>
+<li>Benefits:
+<ul>
+<li>Users: fewer logins, one strong password + MFA, less friction</li>
+<li>Orgs: centralized provisioning/deprovisioning, audit logs, fewer reset tickets</li>
+<li>Devs: no password storage, consistent security, simpler integrations</li>
+</ul>
+</li>
+</ul>
+<h2 id="core-concepts">2. Core Concepts</h2>
+<ul>
+<li>Roles:
+<ul>
+<li><strong>IdP (Identity Provider)</strong>: authenticates user and issues assertions/tokens (Okta, Azure AD, Google)</li>
+<li><strong>SP (Service Provider) / Relying Party</strong>: app that trusts IdP (Jira, Slack)</li>
+<li><strong>Principal</strong>: the user</li>
+</ul>
+</li>
+<li>Trust is established via:
+<ul>
+<li><strong>signed tokens/assertions</strong> + IdP public keys</li>
+<li>metadata exchange (endpoints/certs)</li>
+<li>HTTPS</li>
+</ul>
+</li>
+<li>AuthN vs AuthZ:
+<ul>
+<li>SSO is mainly <strong>authentication</strong>, but IdP often passes <strong>attributes</strong> (groups/roles) used for authorization.</li>
+</ul>
+</li>
+</ul>
+<h2 id="how-sso-works">3. How SSO Works</h2>
+<p><strong>SP-initiated flow (most common)</strong></p>
+<ol>
+<li>User hits protected page in SP (no SP session).</li>
+<li>SP redirects browser to <strong>IdP</strong> with auth request:
+<ul>
+<li>SP identifier, callback URL, requested attributes.</li>
+</ul>
+</li>
+<li>IdP checks for existing <strong>IdP session</strong>:
+<ul>
+<li>if none: login + MFA → create IdP session.</li>
+</ul>
+</li>
+<li>IdP issues a <strong>token/assertion</strong> for that SP and sends it back via browser redirect/post.</li>
+<li>SP validates:
+<ul>
+<li>signature, intended audience (SP), expiry, nonce (if used).</li>
+</ul>
+</li>
+<li>SP creates its <strong>own session</strong> and grants access.</li>
+</ol>
+<p><strong>Magic of SSO</strong></p>
+<ul>
+<li>When user later visits another SP, IdP session already exists → no login prompt; IdP just issues a new token for that SP.</li>
+</ul>
+<h2 id="sso-protocols-saml-vs-openid-connect">4. SSO Protocols: SAML vs OpenID Connect</h2>
+<ul>
+<li><strong>SAML 2.0</strong>
+<ul>
+<li>XML-based assertions, mature enterprise standard, browser redirect/POST flows</li>
+<li>Best for: legacy enterprise apps, strict compliance environments, SAML-only integrations</li>
+</ul>
+</li>
+<li><strong>OpenID Connect (OIDC)</strong>
+<ul>
+<li>identity layer on OAuth 2.0; JSON/JWT tokens; modern and mobile-friendly</li>
+<li>Best for: modern web/SPAs/mobile, social login, greenfield systems</li>
+</ul>
+</li>
+<li>Rule of thumb: <strong>use OIDC unless forced into SAML</strong> by enterprise/legacy constraints.</li>
+</ul>
+<h2 id="session-management">5. Session Management</h2>
+<ul>
+<li>Multiple sessions exist:
+<ul>
+<li><strong>IdP session</strong> (master session enabling SSO across apps)</li>
+<li><strong>SP sessions</strong> (each app keeps its own session/cookie)</li>
+</ul>
+</li>
+<li>Lifecycle notes:
+<ul>
+<li>IdP session expiry may require re-auth later; SP sessions might continue until they check again.</li>
+</ul>
+</li>
+<li>Session duration trade-off:
+<ul>
+<li>shorter = better security, more re-login</li>
+<li>longer = better UX, larger exposure window</li>
+</ul>
+</li>
+<li><strong>Single Logout (SLO)</strong>: attempts to log user out of all SPs + IdP
+<ul>
+<li>hard in practice (SP down, timing, partial support) → design for partial logout + shorter SP sessions.</li>
+</ul>
+</li>
+</ul>
+<h2 id="sso-architecture-patterns">6. SSO Architecture Patterns</h2>
+<ol>
+<li><strong>Centralized IdP</strong>
+<ul>
+<li>one IdP for all apps</li>
+<li>pros: simple, single identity source; cons: IdP is critical/SPOF</li>
+</ul>
+</li>
+<li><strong>Federated Identity</strong>
+<ul>
+<li>multiple org IdPs trust each other (B2B/partner access)</li>
+<li>pros: no credential sharing; cons: complex trust + metadata</li>
+</ul>
+</li>
+<li><strong>Hub-and-Spoke</strong>
+<ul>
+<li>apps integrate with one hub; hub federates with many IdPs (enterprise + social)</li>
+<li>pros: apps integrate once; cons: extra hop + hub becomes critical infra</li>
+</ul>
+</li>
+<li><strong>Microservices with shared auth</strong>
+<ul>
+<li>central auth issues tokens; services verify tokens locally</li>
+<li>pros: scales horizontally; cons: token revocation/refresh complexity</li>
+</ul>
+</li>
+</ol>
+<h2 id="security-considerations-1">7. Security Considerations</h2>
+<ul>
+<li>IdP auth must be strong (SSO unlocks many apps):
+<ul>
+<li>MFA, adaptive auth, strong password policies, lockout, session timeouts</li>
+</ul>
+</li>
+<li>Token/assertion validation (must do):
+<ul>
+<li>verify <strong>signature</strong>, <strong>audience</strong>, <strong>expiration</strong>, nonce/replay protections</li>
+<li>HTTPS everywhere</li>
+</ul>
+</li>
+<li>Common attacks + mitigations:
+<ul>
+<li>token theft → short lifetimes, secure storage</li>
+<li>session hijack → secure cookies, MFA, session binding</li>
+<li>phishing → phishing-resistant MFA, user training</li>
+<li>replay → nonces/timestamps, one-time IDs</li>
+<li>SAML XML issues (signature wrapping) → vetted libs, strict validation</li>
+<li>open redirect → strict redirect URL validation</li>
+</ul>
+</li>
+<li>Treat IdP as <strong>critical infrastructure</strong>: HA, DDoS protection, monitoring, incident playbooks, audits.</li>
+</ul>
+<h2 id="implementing-sso">8. Implementing SSO</h2>
+<ul>
+<li>Build vs buy:
+<ul>
+<li><strong>Managed IdP</strong> (Okta/Auth0/Azure AD): fast, maintained, compliant; cost + lock-in</li>
+<li><strong>Self-hosted</strong> (Keycloak/Gluu): control; ops/security burden</li>
+<li><strong>Custom</strong>: high risk/effort; rarely justified</li>
+</ul>
+</li>
+<li>Integration patterns:
+<ul>
+<li>Web apps: backend handles protocol + sessions (secure for server-rendered)</li>
+<li>SPAs: OIDC + <strong>PKCE</strong>; store tokens safely (prefer memory; avoid localStorage)</li>
+<li>APIs:
+<ul>
+<li>gateway validates tokens (central policy)</li>
+<li>or each service validates tokens (no gateway SPOF; needs key distribution)</li>
+</ul>
+</li>
+</ul>
+</li>
+<li>UX considerations:
+<ul>
+<li>branded trusted IdP login page, deep linking back to original page, clear logout behavior.</li>
+</ul>
+</li>
+<li>Edge cases:
+<ul>
+<li>IdP down → graceful degradation/read-only, comms</li>
+<li>clock skew → NTP + small tolerance</li>
+<li>revocation → short-lived tokens + refresh/revocation/introspection for sensitive ops</li>
+</ul>
+</li>
+</ul>
+</div>
+</body>
+
+</html>
